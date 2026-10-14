@@ -1,0 +1,57 @@
+export class ApiError extends Error {
+  constructor(message, status = 0) { super(message); this.name = 'ApiError'; this.status = status; }
+}
+
+export function createApi(baseUrl = '') {
+  const base = baseUrl.replace(/\/+$/, '');
+  async function request(path, { signal, body, ...options } = {}) {
+    let response;
+    try {
+      response = await fetch(`${base}${path}`, {
+        ...options, signal,
+        headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    } catch (error) {
+      if (error.name === 'AbortError') throw error;
+      throw new ApiError('Backend’e bağlanılamadı. Backend’in çalıştığını kontrol edip yeniden deneyin.');
+    }
+    const text = await response.text();
+    let data;
+    try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+    if (!response.ok) {
+      const messages = {
+        400: 'Seçimleri kontrol edin.', 404: 'İstenen kayıt bulunamadı.',
+        409: 'Bir işlem zaten çalışıyor veya durumu değişti. Durumu yenileyip tekrar deneyin.',
+        503: 'Backend veya veritabanı henüz hazır değil. Biraz sonra tekrar deneyin.',
+      };
+      const validation = Object.values(data?.errors || {}).flat().join(' ');
+      throw new ApiError(validation || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status);
+    }
+    if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
+    return data;
+  }
+  return {
+    async health(signal) {
+      try {
+        const response = await fetch(`${base}/health/database`, { signal });
+        return response.ok && (await response.text()) === 'Healthy';
+      } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        return false;
+      }
+    },
+    runs: signal => request('/api/scraping/runs?limit=10', { signal }),
+    run: (id, signal) => request(`/api/scraping/runs/${encodeURIComponent(id)}`, { signal }),
+    start: body => request('/api/scraping/runs', { method: 'POST', body }),
+    cancel: id => request(`/api/scraping/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+    runGames: (id, group, page, signal) => request(`/api/scraping/runs/${encodeURIComponent(id)}/games?${new URLSearchParams({ group, page, pageSize: 50 })}`, { signal }),
+    retry: (id, gameKey = null) => request(`/api/scraping/runs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: { gameKey } }),
+    games: (filters, signal) => request(`/api/games?${new URLSearchParams({
+      seasonEndYear: filters.seasonEndYear,
+      ...(filters.fromDate ? { fromDate: filters.fromDate } : {}),
+      ...(filters.toDate ? { toDate: filters.toDate } : {}),
+    })}`, { signal }),
+    game: (id, scopeNo, signal) => request(`/api/games/${encodeURIComponent(id)}?scopeNo=${scopeNo}`, { signal }),
+  };
+}
