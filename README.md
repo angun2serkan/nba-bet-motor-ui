@@ -50,3 +50,9 @@ Canlı scrape kaynak erişimine bağlıdır. `403`/diğer erişim hataları çal
 Çalışma geçmişinden bir scrape seçin. İki radio seçeneği `Kaydedilenler` ve `Kaydedilemeyenler` listesini açar; liste 50 maçlık sayfalara ayrılır. Kaydedilen bir maçın `Göster` düğmesi maç toplamı, çeyrek ve uzatma istatistiklerini açar. Hatalı/yarıda kalan maçlar tek tek veya topluca yeni bir çalışmada tekrar denenebilir. Aktif çalışma varken yeniden deneme kapalıdır.
 
 Kayıtlı ve eksiksiz maçlar normal başlatmada yeniden indirilmez. Eski çalışmaların kapsamı saklanan takvimlerden çıkarıldıysa ekranda açıklaması görünür. Yeni API uçları için backend migration’ı ve güncel backend gerekir; backend’i yeniden başlatıp UI’ı yenileyin.
+
+## İstatistik uyarıları
+
+Backend hatalı bir kaynak sayısını `null` kaydederse maç detayındaki ilgili hücre `— ⚠` olarak görünür. Uyarının üstüne gelindiğinde alan, özgün kaynak değeri ve nedeni gösterilir. Aynı bilgi maç detayındaki uyarı listesinde de bulunur; uyarılar seçilen maç dönemine aittir.
+
+Örneğin negatif AST% saklanan istatistiklerde `null` olabilirken oyuncunun geçerli temel asist sayısı korunur. Geçerli sıfırlar `0`, negatif BPM ve artı/eksi değerleri kendi değerleriyle görünür. Kaynak sonraki başarılı çekimde düzeldiğinde eski uyarı kaldırılır. Uyarılı maç yine kaydedilen maçlar arasında listelenir.

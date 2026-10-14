@@ -36,6 +36,7 @@ function game(scopeNo) {
       { playerId: 2, name: 'Deneme Oyuncusu B', brefPlayerId: 'demo02', teamSeasonId: 1, participationStatus: 'dnp', isStarter: false, basic: null, advanced: null },
       { playerId: 3, name: 'Deneme Oyuncusu C', brefPlayerId: 'demo03', teamSeasonId: 2, participationStatus: 'played', isStarter: true, basic: { ...basic(scopeNo, 2), secondsPlayed: 0, fgm: 0, fga: 0, fg3m: 0, fg3a: 0, ftm: 0, fta: 0, pts: 0, participatedInScope: true }, advanced: null },
     ], lineScores: teams.flatMap(team => periods[team.teamSeasonId - 1].map((pts, index) => ({ teamSeasonId: team.teamSeasonId, scopeNo: index + 1, pts }))),
+    warnings: scenario === 'warnings' && scopeNo === 0 ? [{ warningId: 1, gameId: 1, teamSeasonId: 1, playerId: 1, scopeNo: 0, dataset: 'player_advanced', statistic: 'astRatio', sourceStatistic: 'ast_pct', rawValue: '-505.3', reason: 'negative_value', sourceSnapshotId: 3 }] : [],
     coverage: teams.flatMap(team => ['team_basic', 'player_basic', 'team_advanced', 'player_advanced'].map(dataset => ({ teamSeasonId: team.teamSeasonId, scopeNo, dataset,
       state: scopeNo > 0 && dataset.includes('advanced') || missing && team.teamSeasonId === 1 && dataset.includes('basic') ? 'unavailable' : 'available', sourceSnapshotId: 4 }))) };
 }

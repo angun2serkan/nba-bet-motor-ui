@@ -84,3 +84,20 @@ test('run game filters and targeted or bulk retries use persistent API contracts
     assert.deepEqual(JSON.parse(calls[2].options.body), { gameKey: null });
   } finally { globalThis.fetch = original; }
 });
+
+
+test('statistic warnings distinguish invalid values from missing values and target only the correct cell', async () => {
+  const { cellWarnings, warningText } = await import('../src/statWarnings.js');
+  const warning = { teamSeasonId: 1, playerId: 9, scopeNo: 0, dataset: 'player_advanced',
+    statistic: 'astRatio', rawValue: '-505.3', reason: 'negative_value' };
+  const detail = { scopeNo: 0, warnings: [warning] };
+  assert.equal(number(null), '—'); assert.equal(number(0), '0'); assert.equal(number(-4.3), '-4,3');
+  assert.equal(cellWarnings(detail, 1, 9, 'player_advanced', ['astRatio']).length, 1);
+  for (const args of [[1, 8, 'player_advanced', ['astRatio']], [2, 9, 'player_advanced', ['astRatio']],
+    [1, 9, 'player_basic', ['ast']], [1, 9, 'player_advanced', ['bpm']]])
+    assert.equal(cellWarnings(detail, ...args).length, 0);
+  assert.equal(cellWarnings({ ...detail, scopeNo: 1 }, 1, 9, 'player_advanced', ['astRatio']).length, 0);
+  assert.equal(cellWarnings({}, 1, 9, 'player_advanced', ['astRatio']).length, 0);
+  assert.match(warningText(warning), /AST%.*-505\.3.*negatif/);
+  assert.match(warningText({ ...warning, reason: 'above_one' }), /0 ile 1/);
+});
