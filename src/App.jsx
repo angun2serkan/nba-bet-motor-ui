@@ -5,6 +5,7 @@ import ScrapeForm from './components/ScrapeForm.jsx';
 import RunStatus from './components/RunStatus.jsx';
 import RunGames from './components/RunGames.jsx';
 import GameDetails from './components/GameDetails.jsx';
+import DataReviews from './components/DataReviews.jsx';
 
 const api = createApi(import.meta.env.VITE_API_BASE_URL || '');
 const defaults = { seasonEndYear: 2026, mode: 'daily', fromDate: '2025-10-21', toDate: '2025-10-21' };
@@ -16,6 +17,8 @@ function initialSelection() {
 }
 
 export default function App() {
+  const [page, setPage] = useState('scraping');
+  const [reviewId, setReviewId] = useState(null);
   const [selection, setSelection] = useState(initialSelection);
   const selectionRef = useRef(selection);
   const [connection, setConnection] = useState('checking');
@@ -233,6 +236,9 @@ export default function App() {
           <button className="text-button" onClick={() => connect()} disabled={connection === 'checking'}>Bağlantıyı yenile</button>
         </div>
       </header>
+      <nav className="scope-buttons" aria-label="Sayfalar"><button className={`scope-button ${page === 'scraping' ? 'active' : ''}`} aria-pressed={page === 'scraping'} onClick={() => setPage('scraping')}>Scrape ve maçlar</button><button className={`scope-button ${page === 'reviews' ? 'active' : ''}`} aria-pressed={page === 'reviews'} onClick={() => { setReviewId(null);setPage('reviews'); }}>Veri İnceleme</button></nav>
+      {page === 'reviews' && <DataReviews api={api} initialId={reviewId} onChanged={() => setRevision(x => x + 1)} />}
+      <div hidden={page !== 'scraping'}>
       <ScrapeForm selection={selection} onChange={setSelection} onSubmit={start} onBrowse={browse}
         active={active} starting={starting} connected={connected} loading={gamesLoading} />
       {!connected && connection !== 'checking' && <p className="notice warning" role="status">Backend bağlantısı kurulamadı. Backend’i çalıştırıp bağlantıyı yenile.</p>}
@@ -244,7 +250,7 @@ export default function App() {
       </label>}
       <RunStatus run={run} sources={sources} error={runError} cancelling={cancelling} onCancel={cancel} />
       {run && listMode === 'run' ? <RunGames api={api} run={run} active={active} retrying={retrying}
-        onRetry={retry} onSelectGame={selectRunGame} selectedGameId={gameId} /> : <section className="panel" aria-labelledby="games-title">
+        onRetry={retry} onSelectGame={selectRunGame} selectedGameId={gameId} onOpenReviews={() => { setReviewId(null);setPage('reviews'); }} /> : <section className="panel" aria-labelledby="games-title">
         <div className="section-heading"><div><h2 id="games-title">Kaydedilen maçlar <span className="count">{games.length}</span></h2>
           <p className="muted small">{browseQuery ? `${season(browseQuery.seasonEndYear)} · ${browseQuery.fromDate ? `${date(browseQuery.fromDate)} – ${date(browseQuery.toDate)}` : 'Tüm sezon'}` : 'Seçtiğin sezon ve tarih aralığındaki maçlar.'}</p></div>
           {gamesLoading && <span className="muted small" role="status">Yükleniyor…</span>}
@@ -258,7 +264,8 @@ export default function App() {
         </tbody></table></div> : <p className="empty">{gamesLoading ? 'Maçlar yükleniyor…' : 'Bu seçimler için kaydedilmiş maç yok.'}</p>}
       </section>}
       {selectedGame && <GameDetails game={selectedGame} detail={detail} scopes={scopes} scopeNo={scopeNo}
-        onScope={setScopeNo} loading={detailLoading} error={detailError} />}
+        onScope={setScopeNo} loading={detailLoading} error={detailError} onOpenReview={id => { setReviewId(id);setPage('reviews'); }} />}
+      </div>
       <footer className="app-footer">Yalnızca normal sezon · Basketball Reference</footer>
     </main>
   );

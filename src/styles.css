@@ -125,3 +125,42 @@ tr:last-child td, tr:last-child th { border-bottom: 0; }
 .statistic-warnings p { margin: 6px 0; }
 .statistic-warnings ul { padding-left: 20px; margin: 8px 0 0; }
 .statistic-warnings li { margin-bottom: 6px; overflow-wrap: anywhere; }
+
+/* Manual source-data review. Wide statistics stay inside horizontal table scrollers. */
+[hidden] { display: none !important; }
+.review-filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 20px 0; }
+.review-filters label, .review-reason, .review-author { display: grid; gap: 6px; font-size: .85rem; }
+.review-filters input, .review-filters select, .review-author input, .review-reason textarea { border: 1px solid #d5dbe2; border-radius: 6px; padding: 9px; background: white; color: #172b3a; font: inherit; }
+.review-filters input { max-width: 170px; }
+.review-detail { border-top: 1px solid #dce2e8; padding-top: 24px; margin-top: 24px; min-width: 0; }
+.review-detail h4 { margin-top: 24px; }
+.review-table input { width: 62px; padding: 7px 4px; border: 1px solid #d7dee5; border-radius: 4px; background: white; color: #172b3a; font: inherit; text-align: right; }
+.review-table input:disabled { opacity: 1; background: #f5f7f9; }
+.review-table td small { display: block; color: #5b6c7b; font-size: .65rem; white-space: nowrap; margin-top: 3px; }
+.review-table .review-edited { background: #e7f2ff; }
+.review-table th:first-child { min-width: 160px; }
+.review-issues { padding-left: 20px; max-height: 270px; overflow-y: auto; font-size: .85rem; }
+.review-issues li { margin: 6px 0; overflow-wrap: anywhere; }
+.review-reason textarea { min-height: 85px; resize: vertical; }
+.review-author { margin-top: 12px; max-width: 300px; }
+.review-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 20px 0; }
+.review-detail details { margin: 14px 0; }
+
+.review-checklist { list-style: none; padding: 0; margin: 14px 0; }
+.review-checklist li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid #dfd9c7; }
+.review-checklist li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.review-checklist .badge { margin-right: 8px; }
+.review-checklist small { display: block; margin-top: 5px; }
+.review-checklist label { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; }
+.review-checklist input { width: 18px; height: 18px; accent-color: #287653; }
+@media (max-width: 550px) { .review-checklist li { align-items: flex-start; flex-direction: column; gap: 10px; } }
+
+.review-player-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; margin-top: 24px; }
+.review-player-filter label { display: grid; gap: 6px; font-size: .85rem; width: min(100%, 300px); }
+.review-player-filter input { width: 100%; border: 1px solid #d5dbe2; border-radius: 6px; padding: 9px; background: white; color: #172b3a; font: inherit; }
+.review-player-filter p { flex-basis: 100%; margin: 0; }
+.review-team-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px; background: #f8fafc; border: 1px solid #dce2e8; text-align: left; }
+.review-team-toggle > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.review-team-toggle > span:last-child { flex-shrink: 0; }
+.review-player-team h4 { margin-bottom: 10px; }
+@media (max-width: 550px) { .review-team-toggle { align-items: flex-start; flex-direction: column; gap: 6px; } }

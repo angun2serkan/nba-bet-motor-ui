@@ -56,3 +56,46 @@ Kayıtlı ve eksiksiz maçlar normal başlatmada yeniden indirilmez. Eski çalı
 Backend hatalı bir kaynak sayısını `null` kaydederse maç detayındaki ilgili hücre `— ⚠` olarak görünür. Uyarının üstüne gelindiğinde alan, özgün kaynak değeri ve nedeni gösterilir. Aynı bilgi maç detayındaki uyarı listesinde de bulunur; uyarılar seçilen maç dönemine aittir.
 
 Örneğin negatif AST% saklanan istatistiklerde `null` olabilirken oyuncunun geçerli temel asist sayısı korunur. Geçerli sıfırlar `0`, negatif BPM ve artı/eksi değerleri kendi değerleriyle görünür. Kaynak sonraki başarılı çekimde düzeldiğinde eski uyarı kaldırılır. Uyarılı maç yine kaydedilen maçlar arasında listelenir.
+
+## Veri İnceleme
+
+Üstteki **Veri İnceleme** sayfası, line-score ile box-score uyuşmazlıklarını listeler. Sezon bitiş yılı, takım adı, tarih aralığı ve durumla filtreleyin; **İncele** ile kaydı açın. Güvenilir maç/çeyrek skorları düzenlenmez. Maç toplamı, çeyrek ve uzatma düğmelerinden ilgili döneme geçip takım ve oyuncu temel istatistiklerini düzenleyin. Her alanın altında orijinal kaynak değeri bulunur; değişen alanlar mavi, tutarsız alanlar sarıdır. Sayı alanı ilk sütundadır.
+
+- **Taslağı kaydet:** düzenlemeleri saklar, kullanılan istatistikleri değiştirmez.
+- **Düzeltmeleri onayla:** kontroller geçince gerekçe ve onaylayan adıyla verileri yayınlar. Kesin doğrulama backend’de yapılır.
+- **Kaydı yenile:** güncel kaydı yükler; kaydedilmemiş ekran düzenlemelerini bırakır. Başka bir işlem kaydı değiştirdiyse eski sürümle onay kabul edilmez.
+- **Yeni düzeltme taslağı aç:** önceki onaylı verileri koruyarak tekrar düzenleme imkânı verir. Değişikliği geri almak da yeni bir onayla yapılır; geçmiş silinmez.
+
+İlk sürümde inceleme bekleyen maçın box-score istatistiklerinin tamamı normal istatistik ekranlarından ve analiz view’larından ayrılır; line-score gösterilir. Önceden kaydedilmiş satırlar inceleme açılırken silinmez. Onaylı manuel düzeltme, aynı kaynak yeniden çekildiğinde korunur. Kaynak istatistikleri değişirse yeni inceleme açılır. Temel sayılar değiştiğinde eski gelişmiş istatistikler ve Game Score kullanılmaz; yeterli temel veriden hesaplanabilen yüzdeler view’larda güncellenir.
+
+Çalışmanın **Kaydedilemeyenler** listesinde **İnceleme bekliyor** durumu görülebilir. Bu maç otomatik tekrar indirilmez; Veri İnceleme sayfasından düzeltilir. Onaydan sonra ilgili takip kaydı kaydedilenlere taşınır. Önceden eski parser ile başarısız olmuş maçlar, güncel backend yeniden başlatıldıktan sonra yeniden denenince inceleme listesine alınır.
+
+Backend’de `AddDataReviews` migration’ı gerekir. Backend’i yeniden başlatın ve UI’ı yenileyin. Ek npm paketi gerekmez. Ayrıntılı plan ve ilk sürüm notları `future/veri-tutarsizliklari-ve-manuel-onay-plani.md` dosyasındadır.
+
+### Kontrol ettim kutuları
+
+İnceleme maddeleri düzeltildikten sonra da listede kalır ve **Giderildi** olarak görünür. Çözülen her madde için **Kontrol ettim** kutusunu işaretleyin. **Düzeltmeleri onayla**, tüm maddeler işaretlendiğinde, sayısal tutarsızlık kalmadığında, gerekçe ve onaylayan adı dolu olduğunda açılır. Çözülmemiş bir madde işaretlenemez.
+
+Kutular taslakla birlikte saklanır. Kontrol ettiğiniz maddeyi etkileyen bir istatistiği değiştirirseniz o işaret kaldırılır ve yeniden kontrol gerekir; ilgisiz alanlar diğer işaretleri değiştirmez. Yeni düzeltme taslağında kontroller yeniden yapılır. Bu güncelleme için backend’de `AddReviewChecklist` migration’ı ve güncel API gereklidir.
+
+### Oyuncu adı ve takım görünürlüğü
+
+Veri İnceleme detayındaki **Oyuncu adı** alanı seçili dönemin oyuncu tablolarını yazdıkça filtreler; büyük/küçük harf ve Türkçe karakter farkları aramayı engellemez. Takım başlıkları açılıp kapatılabilir; kapalı takımın oyuncuları gizlenir. Arama ve takım görünürlüğü dönemler arasında ve taslak kaydedilirken korunur; başka bir inceleme açıldığında sıfırlanır. Filtrelenen/gizlenen oyuncuların düzenlemeleri ve kontrol işaretleri korunur; onay kontrolleri maçın tüm verilerini kapsar.
+
+### Takım top kayıpları
+
+Takımın maç TOV toplamı oyuncuya yazılmayan top kayıplarını da içerebilir; çeyrek tablolarıyla aynı kapsamda olmayabilir. Bu fark yanlış tutarsızlık veya kontrol kutusu üretmez. Kaynak takım TOV değeri korunur; oyuncunun kendi periyot toplamları kontrol edilmeye devam eder.
+
+### Oyuncu düzeltmelerinde toplamların güncellenmesi
+
+Veri İnceleme ekranında bilinen bir oyuncu sayısı değiştirildiğinde, değişiklik farkı aynı dönemin takım değerine uygulanır. Q1–Q4 veya uzatma düzenlemesi aynı oyuncunun ve takımın maç toplamına da uygulanır. Maç toplamı düzenlemesi çeyreklere dağıtılmaz. Takım toplamları oyunculardan yeniden hesaplanmaz; oyuncuya yazılmayan takım top kayıpları gibi mevcut farklar korunur. Yalnızca düzenlenen istatistik alanı etkilenir; şut değişikliği PTS gibi başka alanları tahminen değiştirmez. Takım hücresinin doğrudan düzenlenmesi yalnızca o hücreyi değiştirir.
+
+Bilinmeyen önceki oyuncu değeri için fark hesaplanmaz. Eksik/bilinmeyen hedef toplamlar oluşturulmaz veya sıfır sayılmaz; ekranda manuel kontrol açıklaması gösterilir. Herhangi bir hesaplanan toplam negatif veya tam sayı sınırının dışında olursa düzenlemenin tamamı reddedilir. Sayı alanını geçici olarak temizlemek toplamları değiştirmez; boş bırakıp çıkıldığında son geçerli değer geri gelir.
+
+Line-score, orijinal kaynak ve diğer oyuncular değişmez. Otomatik değişen hücreler de kaynak farklarıyla vurgulanır, taslak isteğinin `edits` listesine son değerleriyle katılır ve mevcut API üzerinden kaydedilip onay geçmişine girer. Backend bu son değerlere farkı tekrar uygulamaz. İlgili kontrol kutuları yeniden doğrulanır. Var olan tutarsızlıklar fark uygulamakla kendiliğinden giderilmiş sayılmaz; tüm kontroller ve insan onayı geçerlidir. Bu davranış için yeni migration gerekmez.
+
+### İnceleme taslağını sıfırlama
+
+Veri İnceleme ekranındaki **Taslağı sıfırla** düğmesi, ekrandaki onaydan sonra kaydedilmiş taslağı ve kaydedilmemiş düzenlemeleri orijinal kaynak değerlerine döndürür. Oyuncu/takım düzeltmeleri (otomatik toplam değişiklikleri dahil), kontrol işaretleri, gerekçe ve onaylayan adı temizlenir. İnceleme **İnceleme bekliyor** durumuna döner. İşlem veritabanında saklanır; sayfa yenilendiğinde eski taslak geri gelmez.
+
+`POST /api/data-reviews/{id}/reset` isteği `{ "version": 4 }` alır. Application servisi işlemi maç kilidi ve transaction içinde yürütür, sürümü artırır. Güncel olmayan veya onaylanmış kayıtlar `409` ile reddedilir. Orijinal kaynak, sorun kayıtları, onay geçmişi ve maç istatistikleri değiştirilmez. Önceki onaydan sonra açılmış bir taslak sıfırlanırsa önceki onaylı veriler normal sorgularda kullanılmaya devam eder. Sıfırlama sonrası önceki onaylı verinin gelişmiş istatistik koruması `ProtectApprovedStatsOnReviewReset` migration’ıyla view’lara da uygulanır. Bu migration yalnızca sorgu tanımlarını günceller; tablo/sütun veya maç verisi değiştirmez.

@@ -26,7 +26,8 @@ export function createApi(baseUrl = '') {
         503: 'Backend veya veritabanı henüz hazır değil. Biraz sonra tekrar deneyin.',
       };
       const validation = Object.values(data?.errors || {}).flat().join(' ');
-      throw new ApiError(validation || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status);
+      const reviewError = ['Review changed', 'Invalid correction'].includes(data?.title) ? data.detail : '';
+      throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status);
     }
     if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
     return data;
@@ -41,6 +42,12 @@ export function createApi(baseUrl = '') {
         return false;
       }
     },
+    reviews: (filters, signal) => request(`/api/data-reviews?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    review: (id, signal) => request(`/api/data-reviews/${encodeURIComponent(id)}`, { signal }),
+    saveReview: (id, body) => request(`/api/data-reviews/${encodeURIComponent(id)}/draft`, { method: 'PUT', body }),
+    approveReview: (id, body) => request(`/api/data-reviews/${encodeURIComponent(id)}/approve`, { method: 'POST', body }),
+    resetReview: (id, version) => request(`/api/data-reviews/${encodeURIComponent(id)}/reset`, { method: 'POST', body: { version } }),
+    reopenReview: (id, version) => request(`/api/data-reviews/${encodeURIComponent(id)}/reopen`, { method: 'POST', body: { version } }),
     runs: signal => request('/api/scraping/runs?limit=10', { signal }),
     run: (id, signal) => request(`/api/scraping/runs/${encodeURIComponent(id)}`, { signal }),
     start: body => request('/api/scraping/runs', { method: 'POST', body }),

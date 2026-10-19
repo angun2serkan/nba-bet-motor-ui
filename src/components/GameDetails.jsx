@@ -66,7 +66,7 @@ function PlayerTable({ detail, team, advanced = false }) {
     })}</tbody></table></div>;
 }
 
-export default function GameDetails({ game, detail, scopes, scopeNo, onScope, loading, error }) {
+export default function GameDetails({ game, detail, scopes, scopeNo, onScope, loading, error, onOpenReview }) {
   const teams = detail ? [...detail.teams].sort((left, right) => left.side === 'away' ? -1 : right.side === 'away' ? 1 : 0) : [];
   const missing = detail?.coverage.filter(row => row.state !== 'available') || [];
   const basicMissing = missing.some(row => row.dataset === 'team_basic' || row.dataset === 'player_basic');
@@ -79,6 +79,7 @@ export default function GameDetails({ game, detail, scopes, scopeNo, onScope, lo
     {loading && <p className="empty" role="status">İstatistikler yükleniyor…</p>}
     {error && <p className="notice danger" role="alert">{error}</p>}
     {detail && <>
+      {detail.review && <aside className="notice warning"><strong>{detail.review.status === 'approved' ? 'Bu maçta onaylı manuel düzeltmeler var.' : 'Bu maç için veri incelemesi var.'}</strong><p>İnceleme bekleyen kaynak istatistikleri, onaylanana kadar gösterilmez. Yeni bir düzeltme taslağı açılmışsa önceki onaylı veriler geçerliliğini korur.</p><button className="small-button" onClick={() => onOpenReview?.(detail.review.reviewId)}>İnceleme kaydını aç</button></aside>}
       {(detail.warnings?.length > 0) && <aside className="notice warning statistic-warnings" aria-label="İstatistik uyarıları">
         <strong>Bu dönemde {detail.warnings.length} hatalı kaynak değeri var.</strong>
         <p>Bu alanlar — olarak gösteriliyor. Diğer istatistikler kaydedildi.</p>

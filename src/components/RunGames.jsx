@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { canRetryScrapeGame, date, integer, scrapeGameLabels } from '../format.js';
 
-export default function RunGames({ api, run, active, retrying, onRetry, onSelectGame, selectedGameId }) {
+export default function RunGames({ api, run, active, retrying, onRetry, onSelectGame, selectedGameId, onOpenReviews }) {
   const [group, setGroup] = useState('saved');
   const [page, setPage] = useState(1);
   const [data, setData] = useState(null);
@@ -46,7 +46,8 @@ export default function RunGames({ api, run, active, retrying, onRetry, onSelect
         {group === 'unsaved' && retryable && <button className="secondary-button" onClick={() => onRetry()} disabled={active || retrying}>
           {retrying ? 'Başlatılıyor…' : 'Eksik maçları yeniden dene'}</button>}
       </div>
-      {group === 'unsaved' && <p className="muted small">Hatalı, yarıda kalan ve bekleyen maçlar burada görünür. Yeniden deneme, tamamlanmış kayıtları atlar.</p>}
+      {group === 'unsaved' && <p className="muted small">Hatalı, yarıda kalan ve inceleme bekleyen maçlar burada görünür. İnceleme bekleyenler Veri İnceleme sayfasından düzeltilir; otomatik yeniden çekilmez.</p>}
+      {summary?.needsReview > 0 && <p className="notice warning">{integer(summary.needsReview)} maç veri incelemesi bekliyor. <button className="small-button" onClick={onOpenReviews}>Veri İnceleme sayfasını aç</button></p>}
       {error && <p className="notice danger" role="alert">{error}</p>}
       {data?.items.length ? <>
         <div className="table-scroll"><table className="games-table"><thead><tr><th>Tarih</th><th>Deplasman</th><th>Ev sahibi</th><th>Durum</th><th>Hata / açıklama</th><th></th></tr></thead><tbody>

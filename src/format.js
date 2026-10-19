@@ -37,7 +37,7 @@ export const participation = {
 };
 
 export const scrapeGameLabels = {
-  pending: 'Bekliyor', processing: 'İşleniyor', succeeded: 'Kaydedildi', already_saved: 'Zaten kayıtlı',
+  pending: 'Bekliyor', processing: 'İşleniyor', needs_review: 'İnceleme bekliyor', succeeded: 'Kaydedildi', already_saved: 'Zaten kayıtlı',
   failed: 'Hatalı', interrupted: 'İşlem yarıda kaldı', not_ready: 'Maç tamamlanmamış', excluded: 'Kapsam dışında',
 };
 export const canRetryScrapeGame = game => ['failed', 'interrupted', 'pending'].includes(game.status);
