@@ -1,5 +1,6 @@
 // Synthetic browser-QA fixture. Only used when API_TARGET explicitly points to this server.
 import http from 'node:http';
+import { createDepthFixture } from './mock-depth.mjs';
 let scenario = 'success';
 let available = false;
 let nextId = 1;
@@ -44,11 +45,13 @@ const gameList = [{ gameId: 1, brefGameId: '202510210OKC', gameDate: '2025-10-21
 function respond(response, code, body) {
   response.writeHead(code, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(body));
 }
+const depth = createDepthFixture(respond);
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
   let body = ''; for await (const chunk of request) body += chunk;
   if (url.pathname === '/__test') {
     const control = body ? JSON.parse(body) : {};
+    depth.reset(control);
     if (control.scenario) { scenario = control.scenario; clearTimeout(finishTimer); current = null; available = !!control.available; }
     if (control.scenario) {
       histories.clear(); tracked.clear(); requests.length = 0;
@@ -66,9 +69,11 @@ const server = http.createServer(async (request, response) => {
   }
   requests.push({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body: body ? JSON.parse(body) : null });
   if (url.pathname === '/health/database') { response.writeHead(scenario === 'offline' ? 503 : 200, { 'Content-Type': 'text/plain' }); return response.end(scenario === 'offline' ? 'Unhealthy' : 'Healthy'); }
+  if (url.pathname === '/api/scraping/active-run') return respond(response, 200, { run: depth.active() || (current?.status === 'running' ? { runId: current.runId, jobType: 'box_scores', status: current.status, executionState: current.executionState, canCancel: current.canCancel } : null) });
+  if (await depth.handle(request, response, url, body, current?.status === 'running' ? { ...current, jobType: 'box_scores' } : null)) return;
   if (url.pathname === '/api/scraping/runs' && request.method === 'GET') return respond(response, 200, [...histories.values()].reverse());
   if (url.pathname === '/api/scraping/runs' && request.method === 'POST') {
-    if (current?.status === 'running') return respond(response, 409, { title: 'Already active' });
+    if (depth.active() || current?.status === 'running') { const active = depth.active() || { ...current, jobType: 'box_scores' }; return respond(response, 409, { title: 'Already active', runId: active.runId, jobType: active.jobType }); }
     const selections = JSON.parse(body);
     current = { runId: nextId++, status: 'running', executionState: 'running', canCancel: true, ...selections,
       progress: { stage: 'fetching_boxscore', totalGames: 1, importedGames: 0, skippedGames: 0, failedGames: 0 } };
@@ -94,6 +99,7 @@ const server = http.createServer(async (request, response) => {
   }
   const retryRoute = url.pathname.match(/^\/api\/scraping\/runs\/(\d+)\/retry$/);
   if (retryRoute) {
+    if (depth.active() || current?.status === 'running') { const active = depth.active() || { ...current, jobType: 'box_scores' }; return respond(response, 409, { title: 'Already active', runId: active.runId, jobType: active.jobType }); }
     const parent = histories.get(Number(retryRoute[1]));
     const requestBody = JSON.parse(body);
     const targets = (tracked.get(parent.runId) || []).filter(row => ['failed', 'interrupted', 'pending'].includes(row.status)

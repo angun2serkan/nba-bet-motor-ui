@@ -6,6 +6,9 @@ import RunStatus from './components/RunStatus.jsx';
 import RunGames from './components/RunGames.jsx';
 import GameDetails from './components/GameDetails.jsx';
 import DataReviews from './components/DataReviews.jsx';
+import DepthCharts from './components/DepthCharts.jsx';
+import useActiveJob from './useActiveJob.js';
+import { jobTypeLabel } from './depthCharts.js';
 
 const api = createApi(import.meta.env.VITE_API_BASE_URL || '');
 const defaults = { seasonEndYear: 2026, mode: 'daily', fromDate: '2025-10-21', toDate: '2025-10-21' };
@@ -19,6 +22,7 @@ function initialSelection() {
 export default function App() {
   const [page, setPage] = useState('scraping');
   const [reviewId, setReviewId] = useState(null);
+  const [openDepthRun, setOpenDepthRun] = useState(null);
   const [selection, setSelection] = useState(initialSelection);
   const selectionRef = useRef(selection);
   const [connection, setConnection] = useState('checking');
@@ -49,6 +53,7 @@ export default function App() {
   const gamesRequest = useRef(null);
   const runQuery = useRef(null);
   const lastImported = useRef(-1);
+  const activeJob = useActiveJob(api, connection === 'connected');
 
   const selectGame = useCallback(id => {
     if (id !== gameIdRef.current) {
@@ -176,7 +181,7 @@ export default function App() {
     try { request = scrapeRequest(selection); } catch (error) { setActionError(error.message); return; }
     setStarting(true);
     try {
-      const accepted = await api.start(request);
+      const accepted = await activeJob.runCommand('box_scores', () => api.start(request));
       runQuery.current = request;
       setRun({ ...accepted, canCancel: true, executionState: 'queued', progress: null,
         seasonEndYear: request.seasonEndYear, fromDate: request.fromDate, toDate: request.toDate });
@@ -184,19 +189,18 @@ export default function App() {
       save('nba-last-run', { runId: accepted.runId });
     } catch (error) {
       setActionError(error.message);
-      if (error.status === 409 || error.status === 0) await connect();
     } finally { setStarting(false); }
   }
   async function cancel() {
     setCancelling(true); setActionError('');
-    try { setRun(await api.cancel(runId)); }
+    try { setRun(await api.cancel(runId)); void activeJob.refresh(); }
     catch (error) { setActionError(error.message); }
     finally { setCancelling(false); }
   }
   async function retry(gameKey = null) {
     setRetrying(true); setActionError('');
     try {
-      const accepted = await api.retry(runId, gameKey);
+      const accepted = await activeJob.runCommand('box_scores', () => api.retry(runId, gameKey));
       runQuery.current = { seasonEndYear: run.seasonEndYear, fromDate: run.fromDate, toDate: run.toDate };
       setRun({ ...accepted, canCancel: true, executionState: 'queued', progress: null, seasonEndYear: run.seasonEndYear, parentRunId: runId });
       setSources([]); setRunError(''); setRunId(accepted.runId); setListMode('run'); setRunSelectedGame(null); selectGame(null);
@@ -221,8 +225,21 @@ export default function App() {
     try { const query = scrapeRequest(selection); setActionError(''); loadGames(query, true); }
     catch (error) { setActionError(error.message); }
   }
+  async function showActiveRun() {
+    const current = activeJob.run;
+    if (!current) return;
+    if (current.jobType === 'depth_charts') { setOpenDepthRun({ runId: current.runId }); setPage('depth'); return; }
+    try {
+      const response = await api.run(current.runId);
+      const selected = response.run;
+      runQuery.current = selected.seasonEndYear ? { seasonEndYear: selected.seasonEndYear, fromDate: selected.fromDate, toDate: selected.toDate } : null;
+      setRun(selected); setRunId(selected.runId); setSources(response.sourceSnapshots); setListMode('run'); setRunSelectedGame(null); selectGame(null); setPage('scraping');
+      setRecentRuns(rows => [selected, ...rows.filter(row => row.runId !== selected.runId)].slice(0, 10));
+    } catch (error) { setActionError(error.message); }
+  }
 
   const active = starting || retrying || run?.status === 'running';
+  const launchBlocked = active || activeJob.blocked;
   const selectedGame = runSelectedGame || games.find(item => item.gameId === gameId);
   const connected = connection === 'connected';
   return (
@@ -236,11 +253,15 @@ export default function App() {
           <button className="text-button" onClick={() => connect()} disabled={connection === 'checking'}>Bağlantıyı yenile</button>
         </div>
       </header>
-      <nav className="scope-buttons" aria-label="Sayfalar"><button className={`scope-button ${page === 'scraping' ? 'active' : ''}`} aria-pressed={page === 'scraping'} onClick={() => setPage('scraping')}>Scrape ve maçlar</button><button className={`scope-button ${page === 'reviews' ? 'active' : ''}`} aria-pressed={page === 'reviews'} onClick={() => { setReviewId(null);setPage('reviews'); }}>Veri İnceleme</button></nav>
+      <nav className="scope-buttons" aria-label="Sayfalar"><button className={`scope-button ${page === 'scraping' ? 'active' : ''}`} aria-pressed={page === 'scraping'} onClick={() => setPage('scraping')}>Scrape ve maçlar</button><button className={`scope-button ${page === 'depth' ? 'active' : ''}`} aria-pressed={page === 'depth'} onClick={() => setPage('depth')}>Depth Chart</button><button className={`scope-button ${page === 'reviews' ? 'active' : ''}`} aria-pressed={page === 'reviews'} onClick={() => { setReviewId(null);setPage('reviews'); }}>Veri İnceleme</button></nav>
+      {connected && activeJob.run && <div className="notice warning active-job" role="status"><span>{jobTypeLabel(activeJob.run.jobType)} çalışması #{activeJob.run.runId} aktif. Yeni veri çekimi bu iş tamamlanınca açılır.</span><button className="small-button" onClick={showActiveRun}>Çalışmayı göster</button></div>}
+      {connected && activeJob.status === 'checking' && <p className="muted small" role="status">Aktif çalışma kontrol ediliyor…</p>}
+      {connected && activeJob.error && <div className="notice warning active-job" role="alert"><span>Aktif çalışma bilgisi doğrulanamadı. {activeJob.error}</span><button className="small-button" onClick={() => activeJob.refresh()}>Durumu yenile</button></div>}
+      <div hidden={page !== 'depth'}><DepthCharts api={api} connected={connected} activeJob={activeJob} openRun={openDepthRun} /></div>
       {page === 'reviews' && <DataReviews api={api} initialId={reviewId} onChanged={() => setRevision(x => x + 1)} />}
       <div hidden={page !== 'scraping'}>
       <ScrapeForm selection={selection} onChange={setSelection} onSubmit={start} onBrowse={browse}
-        active={active} starting={starting} connected={connected} loading={gamesLoading} />
+        active={active} blocked={launchBlocked} starting={starting} connected={connected} loading={gamesLoading} />
       {!connected && connection !== 'checking' && <p className="notice warning" role="status">Backend bağlantısı kurulamadı. Backend’i çalıştırıp bağlantıyı yenile.</p>}
       {actionError && <p className="notice danger" role="alert">{actionError}</p>}
       {recentRuns.length > 0 && <label className="run-history">Çalışma geçmişi
@@ -249,7 +270,7 @@ export default function App() {
         </select>
       </label>}
       <RunStatus run={run} sources={sources} error={runError} cancelling={cancelling} onCancel={cancel} />
-      {run && listMode === 'run' ? <RunGames api={api} run={run} active={active} retrying={retrying}
+      {run && listMode === 'run' ? <RunGames api={api} run={run} active={launchBlocked} retrying={retrying}
         onRetry={retry} onSelectGame={selectRunGame} selectedGameId={gameId} onOpenReviews={() => { setReviewId(null);setPage('reviews'); }} /> : <section className="panel" aria-labelledby="games-title">
         <div className="section-heading"><div><h2 id="games-title">Kaydedilen maçlar <span className="count">{games.length}</span></h2>
           <p className="muted small">{browseQuery ? `${season(browseQuery.seasonEndYear)} · ${browseQuery.fromDate ? `${date(browseQuery.fromDate)} – ${date(browseQuery.toDate)}` : 'Tüm sezon'}` : 'Seçtiğin sezon ve tarih aralığındaki maçlar.'}</p></div>

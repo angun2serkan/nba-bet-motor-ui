@@ -1,5 +1,9 @@
 export class ApiError extends Error {
-  constructor(message, status = 0) { super(message); this.name = 'ApiError'; this.status = status; }
+  constructor(message, status = 0, details = null) {
+    super(message); this.name = 'ApiError'; this.status = status;
+    this.runId = details?.runId ?? null;
+    this.jobType = details?.jobType ?? null;
+  }
 }
 
 export function createApi(baseUrl = '') {
@@ -27,7 +31,7 @@ export function createApi(baseUrl = '') {
       };
       const validation = Object.values(data?.errors || {}).flat().join(' ');
       const reviewError = ['Review changed', 'Invalid correction'].includes(data?.title) ? data.detail : '';
-      throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status);
+      throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status, data);
     }
     if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
     return data;
@@ -49,6 +53,18 @@ export function createApi(baseUrl = '') {
     resetReview: (id, version) => request(`/api/data-reviews/${encodeURIComponent(id)}/reset`, { method: 'POST', body: { version } }),
     reopenReview: (id, version) => request(`/api/data-reviews/${encodeURIComponent(id)}/reopen`, { method: 'POST', body: { version } }),
     runs: signal => request('/api/scraping/runs?limit=10', { signal }),
+    activeRun: signal => request('/api/scraping/active-run', { signal }),
+    depthCoverage: signal => request('/api/depth-charts/coverage', { signal }),
+    depthCharts: (filters, signal) => request(`/api/depth-charts?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    depthChart: (id, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}`, { signal }),
+    depthVersions: (id, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/versions`, { signal }),
+    depthVersion: (id, versionId, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}`, { signal }),
+    depthRuns: signal => request('/api/depth-charts/runs?limit=25', { signal }),
+    depthRun: (id, signal) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}`, { signal }),
+    startDepth: body => request('/api/depth-charts/runs', { method: 'POST', body }),
+    cancelDepth: id => request(`/api/depth-charts/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+    retryDepth: (id, body = {}) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}/retry`, { method: 'POST', body }),
+    depthRunTeams: (id, group, page, signal) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}/teams?${new URLSearchParams({ group, page, pageSize: 50 })}`, { signal }),
     run: (id, signal) => request(`/api/scraping/runs/${encodeURIComponent(id)}`, { signal }),
     start: body => request('/api/scraping/runs', { method: 'POST', body }),
     cancel: id => request(`/api/scraping/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),

@@ -6,7 +6,7 @@ function Field({ id, label, children }) {
   return <div className="field"><label htmlFor={id}>{label}</label>{children}</div>;
 }
 
-export default function ScrapeForm({ selection, onChange, onSubmit, onBrowse, active, starting, connected, loading }) {
+export default function ScrapeForm({ selection, onChange, onSubmit, onBrowse, active, blocked = active, starting, connected, loading }) {
   const change = (name, value) => onChange(previous => ({ ...previous, [name]: value }));
   return (
     <section className="panel" aria-labelledby="form-title">
@@ -29,7 +29,7 @@ export default function ScrapeForm({ selection, onChange, onSubmit, onBrowse, ac
           </div>
         </fieldset>
         <div className="form-actions">
-          <button className="primary-button" type="submit" disabled={active || !connected}>{starting ? 'Başlatılıyor…' : active ? 'Scrape devam ediyor' : 'Scrape’i başlat'}</button>
+          <button className="primary-button" type="submit" disabled={blocked || !connected}>{starting ? 'Başlatılıyor…' : active ? 'Scrape devam ediyor' : 'Scrape’i başlat'}</button>
           <button className="secondary-button" type="button" onClick={onBrowse} disabled={!connected || loading}>Kayıtlı verileri getir</button>
         </div>
         <p className="form-help">Tarihler kaynak maç takvimine göre. Kaynak istekleri dakikada 20 ile sınırlı.</p>

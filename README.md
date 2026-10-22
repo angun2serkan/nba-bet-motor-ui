@@ -99,3 +99,37 @@ Line-score, orijinal kaynak ve diğer oyuncular değişmez. Otomatik değişen h
 Veri İnceleme ekranındaki **Taslağı sıfırla** düğmesi, ekrandaki onaydan sonra kaydedilmiş taslağı ve kaydedilmemiş düzenlemeleri orijinal kaynak değerlerine döndürür. Oyuncu/takım düzeltmeleri (otomatik toplam değişiklikleri dahil), kontrol işaretleri, gerekçe ve onaylayan adı temizlenir. İnceleme **İnceleme bekliyor** durumuna döner. İşlem veritabanında saklanır; sayfa yenilendiğinde eski taslak geri gelmez.
 
 `POST /api/data-reviews/{id}/reset` isteği `{ "version": 4 }` alır. Application servisi işlemi maç kilidi ve transaction içinde yürütür, sürümü artırır. Güncel olmayan veya onaylanmış kayıtlar `409` ile reddedilir. Orijinal kaynak, sorun kayıtları, onay geçmişi ve maç istatistikleri değiştirilmez. Önceki onaydan sonra açılmış bir taslak sıfırlanırsa önceki onaylı veriler normal sorgularda kullanılmaya devam eder. Sıfırlama sonrası önceki onaylı verinin gelişmiş istatistik koruması `ProtectApprovedStatsOnReviewReset` migration’ıyla view’lara da uygulanır. Bu migration yalnızca sorgu tanımlarını günceller; tablo/sütun veya maç verisi değiştirmez.
+
+## Depth Chart
+
+Üst menüdeki **Depth Chart** sayfası iki görünüm içerir:
+
+- **Kayıtlar:** sezon, takım adı/kodu ve veri durumuyla filtrelenen takım listesi; takım detayı, kaynak bağlantısı, çekim zamanları ve saklanan sürümler. Başarılı veri henüz yoksa takım yine listelenir. Tam katalog doğrulanmadıysa eldeki takım listesi eksiksiz lig kapsamı gibi gösterilmez.
+- **Veri çekimi:** box-score bulunan sezonlardan bir veya birkaçını seçip **Eksikleri çek** veya **Seçilen sezonları yeniden çek** ile başlatın. Backend her seçilen sezonun bütün NBA takımlarını keşfeder; takımın kendi box-score kaydının bulunması gerekmez. Normal çekim güncel parser ile kayıtlı chart’ları atlar; yeniden çekim kaynağı tekrar doğrular.
+
+Başlatma isteği `POST /api/depth-charts/runs` adresine örneğin `{ "seasonEndYears": [2023, 2024, 2025, 2026, 2027], "forceRefresh": false }` gönderir. UI sezonları coverage API’sinden alır; yıllar veya takım sayıları uygulamaya sabit yazılmaz. Takım keşfi sürerken kesin hedef sayısı bilinmeyebilir; boş sayı sıfır olarak gösterilmez. Keşif sonuçları ve chart hedefleri ayrı izlenir. Bir sezon keşfi başarısızken diğer hedeflerin bitmesi işin tamamen başarılı olduğu anlamına gelmez.
+
+Çalışma geçmişi ve takım sonuçları kalıcıdır. Başarısız sezon keşfi, tek chart hedefi veya uygun eksiklerin tamamı yeni bir çalışmada yeniden denenebilir. Sayfa yenilendiğinde aktif depth işi bulunur. Box-score ve depth chart çekimleri aynı aktif iş slotunu paylaşır; App `/api/scraping/active-run` ile türden bağımsız durumu izler. İptal veya sonucun veritabanına yazılmasını bekleme sırasında yeni iş açılmaz. Başka sekmede başlayan işlemle yarış olursa backend’in yapılandırılmış `409` yanıtı doğru çalışmaya yönlendirir.
+
+Chart bir **sezon özetidir**. PG, SG, SF, PF ve C içindeki sıra kaynağın sırasıdır; ilk beş veya günlük aktif kadro anlamı yüklenmez. Bir pozisyonun boş olması ve kaynakta doğrulanan tüm chart’ın boş olması desteklenir. MP kaynaktaki sayısal değerdir; saniyeye veya `dakika:saniye` biçimine dönüştürülmez. Eksik değer `—`, gerçek sıfır `0` olarak gösterilir; negatif WS korunur. Alan uyarılarında ham kaynak değeri görülebilir.
+
+Sürüm seçici sistemin sakladığı içerikleri açar. Çekim zamanı kadronun geçmişteki bir maç gününde geçerli olduğu tarih değildir. Son deneme başarısızsa önceki başarılı chart korunur ve son hata ayrıca görünür. Bu özellik için backend’de **AddDepthCharts** migration’ı ve güncel API gerekir; otomatik migration uygulanmaz. Backend README’deki migration adımlarını tamamladıktan sonra backend’i yeniden başlatın.
+
+### Temsilî depth chart browser kontrolü
+
+Gerçek kaynağa veya veritabanına erişmeden kontrol için `node tests/mock-api.mjs`, ayrı terminalde `API_TARGET=http://127.0.0.1:5090 npm run dev` çalıştırın. Node sürümü `package.json` içindeki gereksinimi karşılamalıdır. Test API’sindeki `POST /__test` yalnız bu yerel fixture’da bulunur; üretim API’sinin parçası değildir.
+
+Örnek senaryo gövdesi `{ "scenario": "depth-partial" }`. Senaryoyu değiştirdikten sonra tarayıcıyı yenileyin:
+
+| Senaryo | Kontrol |
+| --- | --- |
+| `success` | Beş sezon, 2026–27 için bilinmeyen tam katalog, kayıt/sürüm filtresi |
+| `depth-hold` | Başlatılan iş keşif aşamasında bekler; diğer iş türü engellenir |
+| `depth-discovery` | İlk yüklemede aktif keşif işi bulunur |
+| `depth-partial` | Chart sayacı bitmişken başarısız sezon keşfi ve keşif retry |
+| `depth-stale` | Önceki başarılı chart ve son 403 hatası birlikte görünür |
+| `depth-empty` | Beş pozisyon grubu bulunan doğrulanmış boş chart |
+| `depth-no-seasons` | Box-score bulunan sezon yok |
+| `hold` | Aktif box-score işi depth başlatmayı engeller |
+
+`depth-hold` sırasında aynı endpoint’e `{ "depthPhase": "processing" }`, `{ "depthPhase": "finalization_pending" }` veya `{ "depthPhase": "finished" }` göndererek aşamaları ilerletin. `GET /__test` kaydedilen API isteklerini gösterir. Kaynak uyarısı, boş SF grubu, sıfır MP/Reb, eksik Pts ve negatif WS normal temsilî takım detayında da bulunur.
