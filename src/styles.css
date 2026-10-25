@@ -318,3 +318,35 @@ a:focus-visible { outline: 3px solid #ffc49c; outline-offset: 3px; }
   .depth-view-actions { width: 100%; }
   .game-page-actions { align-items: flex-start; }
 }
+
+/* Player lists and the shared season profile. */
+.player-profile-link { color: #8e4825; text-decoration: none; }
+.player-profile-link:hover { color: #b75225; text-decoration: underline; text-underline-offset: 3px; }
+.player-team-evidence { display: grid; gap: 4px; margin: 4px 0 8px; }
+.player-team-evidence small { display: block; font-size: 10px; font-weight: 400; }
+.player-list-table th:first-child { min-width: 180px; }
+.player-list-filters input { min-width: 190px; }
+.player-heading h2 { font-size: 27px; }
+.player-season-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 18px; }
+.player-season-controls label { display: grid; gap: 6px; width: 210px; max-width: 100%; }
+.player-season-controls .text-button { margin-bottom: 9px; }
+.player-profile-teams { display: flex; flex-wrap: wrap; gap: 16px 28px; margin: 22px 0 3px; padding-top: 17px; border-top: 1px solid #edf0f4; }
+.player-profile-teams > div { display: grid; gap: 5px; }
+.player-profile-teams strong { font-size: 13px; font-weight: 600; }
+.player-metric-grid { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 10px; margin: 20px 0; }
+.player-metric { display: flex; flex-direction: column; min-width: 0; padding: 14px 12px; background: #f8fafc; border: 1px solid #e7ebf0; border-radius: 8px; }
+.player-metric > span { color: #65758a; font-size: 11px; font-weight: 650; letter-spacing: .4px; }
+.player-metric strong { font-size: clamp(20px, 1.9vw, 29px); line-height: 1.5; letter-spacing: -.7px; font-variant-numeric: tabular-nums; color: #26384c; }
+.player-metric small { font-size: 10px; line-height: 1.5; color: #7c8797; }
+.player-extra-stats { margin: 18px 0; }
+.player-extra-stats summary { color: #804326; cursor: pointer; font-size: 12px; }
+.player-metric-grid-extra { grid-template-columns: repeat(3, minmax(0, 150px)); }
+.player-summary-table td, .player-summary-table th { padding: 14px 12px; }
+.player-coverage-cell { min-width: 160px; white-space: normal; font-size: 11px; color: #687589; line-height: 1.5; }
+.player-game-log td { padding-top: 13px; padding-bottom: 13px; }
+.player-game-log .no-data small { font-size: 10px; }
+.player-history .selected-season-row { background: #fff8f0; }
+.player-history .text-button { font-weight: 650; white-space: nowrap; }
+@media (max-width: 1350px) { .player-metric-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .player-metric-grid-extra { grid-template-columns: repeat(3, minmax(0, 150px)); } }
+@media (max-width: 800px) { #player-title { scroll-margin-top: 100px; } .player-metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .player-metric strong { font-size: 25px; } }
+@media (max-width: 550px) { .player-heading .section-heading, .players-page .section-heading, .player-season-content .section-heading { flex-wrap: wrap; align-items: flex-start; } .player-heading h2 { font-size: 23px; } .player-season-controls { gap: 14px; } .player-season-controls label { flex: 1 1 135px; width: auto; } .player-metric { padding: 11px 9px; } .player-metric-grid { gap: 7px; } .player-metric strong { font-size: 23px; } }

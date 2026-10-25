@@ -6,7 +6,7 @@ export function createDepthFixture(respond) {
   let current = null;
   let nextId = 100;
   let sourceVersionId = 2;
-  const isEspn = () => scenario.startsWith('depth-espn') || scenario.startsWith('teams');
+  const isEspn = () => scenario.startsWith('depth-espn') || scenario.startsWith('teams') || scenario.startsWith('players');
   let identitiesBound = false;
   let timers = [];
   const histories = new Map();

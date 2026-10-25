@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createApi } from './api.js';
-import { paths } from './routes.js';
+import { paths, routeHref } from './routes.js';
 import useHashRoute from './useHashRoute.js';
 import useActiveJob from './useActiveJob.js';
 import { jobTypeLabel } from './depthCharts.js';
@@ -13,6 +13,9 @@ import ReviewPage from './pages/ReviewPage.jsx';
 import TeamsPage from './pages/TeamsPage.jsx';
 import TeamDetailPage from './pages/TeamDetailPage.jsx';
 import GameDetailPage from './pages/GameDetailPage.jsx';
+import PlayersPage from './pages/PlayersPage.jsx';
+import PlayerDetailPage from './pages/PlayerDetailPage.jsx';
+import { PlayerNavigationContext } from './components/PlayerName.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import { readSidebarPreference, writeSidebarPreference } from './sidebar.js';
 
@@ -47,7 +50,7 @@ export default function App() {
   const activeJob = useActiveJob(api, connected);
   const props = { api, connected, query: route.query, onQueryChange: route.changeQuery, onNavigate: route.navigate };
   const depthDetail = route.path === paths.depthChartDetail;
-  const pageTitles = { [paths.scrapeBoxScores]: 'Scrape / Box-score', [paths.scrapeDepthCharts]: 'Scrape / Depth chart', [paths.reviews]: 'Scrape / Review', [paths.teams]: 'Teams', [paths.teamDetail]: 'Teams / Takım detayı', [paths.gameDetail]: 'Teams / Maç detayı', [paths.boxScores]: 'Box-Scores', [paths.depthCharts]: 'Depth chart arşivi', [paths.depthChartDetail]: 'Depth chart arşivi / Takım detayı' };
+  const pageTitles = { [paths.scrapeBoxScores]: 'Scrape / Box-score', [paths.scrapeDepthCharts]: 'Scrape / Depth chart', [paths.reviews]: 'Scrape / Review', [paths.teams]: 'Teams', [paths.teamDetail]: 'Teams / Takım detayı', [paths.gameDetail]: 'Maç detayı', [paths.players]: 'Players', [paths.playerDetail]: 'Players / Oyuncu profili', [paths.boxScores]: 'Box-Scores', [paths.depthCharts]: 'Depth chart arşivi', [paths.depthChartDetail]: 'Depth chart arşivi / Takım detayı' };
   const showActiveRun = () => route.navigate(activeJob.run.jobType === 'depth_charts' ? paths.scrapeDepthCharts : paths.scrapeBoxScores, { runId: activeJob.run.runId });
   return <div className={`app-shell ${collapsed ? 'sidebar-is-collapsed' : ''}`}><Sidebar route={route} collapsed={collapsed} onCollapse={toggleSidebar} /><main className="app app-content" id="main-content">
     <header className="app-header">
@@ -60,6 +63,9 @@ export default function App() {
     {connected && activeJob.status === 'checking' && <p className="muted small" role="status">Aktif çalışma kontrol ediliyor…</p>}
     {connected && activeJob.error && <div className="notice warning active-job" role="alert"><span>Aktif çalışma bilgisi doğrulanamadı. {activeJob.error}</span><button className="small-button" onClick={() => activeJob.refresh()}>Durumu yenile</button></div>}
     {!connected && connection !== 'checking' && <p className="notice warning" role="status">Backend bağlantısı kurulamadı. Backend’i çalıştırıp bağlantıyı yenileyin.</p>}
+    <PlayerNavigationContext value={{ seasonEndYear: route.query.seasonEndYear, returnTo: routeHref(route.path, route.query), onNavigate: route.navigate }}>
+    {route.path === paths.players && <PlayersPage {...props} />}
+    {route.path === paths.playerDetail && <PlayerDetailPage {...props} />}
     {route.path === paths.teams && <TeamsPage {...props} />}
     {route.path === paths.teamDetail && <TeamDetailPage {...props} draftCache={layoutDraftCache.current} />}
     {route.path === paths.gameDetail && <GameDetailPage {...props} />}
@@ -69,6 +75,7 @@ export default function App() {
     {route.path === paths.boxScores && <BoxScoreListPage {...props} />}
     {route.path === paths.depthCharts && <DepthChartListPage {...props} />}
     {depthDetail && <DepthChartDetailPage {...props} draftCache={layoutDraftCache.current} />}
+    </PlayerNavigationContext>
     <footer className="app-footer">Yalnızca normal sezon · Basketball Reference / NBA.com / ESPN</footer>
   </main></div>;
 }

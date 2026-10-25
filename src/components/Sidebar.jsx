@@ -14,7 +14,7 @@ export default function Sidebar({ route, collapsed, onCollapse }) {
     media.addEventListener('change', sync);
     return () => media.removeEventListener('change', sync);
   }, []);
-  useEffect(() => { setOpen(false); }, [route.path, route.query.franchiseId]);
+  useEffect(() => { setOpen(false); }, [route.path, route.query.franchiseId, route.query.playerId]);
   useEffect(() => {
     if (!mobile || !open) return;
     const previous = document.activeElement;
@@ -35,7 +35,8 @@ export default function Sidebar({ route, collapsed, onCollapse }) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault(); route.navigate(path); setOpen(false);
   }
-  const teamsActive = [paths.teams, paths.teamDetail, paths.gameDetail].includes(route.path);
+  const playersActive = [paths.players, paths.playerDetail].includes(route.path) || route.path === paths.gameDetail && route.query.returnTo?.startsWith('#/players');
+  const teamsActive = [paths.teams, paths.teamDetail].includes(route.path) || route.path === paths.gameDetail && !playersActive;
   return <>
     <button className="mobile-menu-toggle" ref={opener} aria-label="Ana menüyü aç" aria-expanded={open} aria-controls="app-sidebar" onClick={() => setOpen(true)}>☰</button>
     {mobile && open && <div className="sidebar-backdrop" onPointerDown={() => setOpen(false)} aria-hidden="true" />}
@@ -46,7 +47,7 @@ export default function Sidebar({ route, collapsed, onCollapse }) {
       <button className="sidebar-mobile-close" ref={closeButton} onClick={() => setOpen(false)} aria-label="Ana menüyü kapat">✕ <span>Kapat</span></button>
       <nav id="sidebar-navigation" aria-label="Sayfalar"><div className="sidebar-section"><p className="sidebar-section-label">Scrape</p>
         {scrapePages.map(([path, label, icon]) => <a key={path} href={route.href(path)} onClick={event => link(event, path)} aria-current={route.path === path ? 'page' : undefined} title={collapsed ? `Scrape · ${label}` : undefined}><span className="sidebar-icon" aria-hidden="true">{icon}</span><span className="sidebar-label">{label}</span></a>)}
-      </div><a className="sidebar-teams" href={route.href(paths.teams)} onClick={event => link(event, paths.teams)} aria-current={teamsActive ? 'page' : undefined} title={collapsed ? 'Teams' : undefined}><span className="sidebar-icon" aria-hidden="true">T</span><span className="sidebar-label">Teams</span></a></nav>
+      </div><a className="sidebar-teams" href={route.href(paths.teams)} onClick={event => link(event, paths.teams)} aria-current={teamsActive ? 'page' : undefined} title={collapsed ? 'Teams' : undefined}><span className="sidebar-icon" aria-hidden="true">T</span><span className="sidebar-label">Teams</span></a><a href={route.href(paths.players)} onClick={event => link(event, paths.players)} aria-current={playersActive ? 'page' : undefined} title={collapsed ? 'Players' : undefined}><span className="sidebar-icon" aria-hidden="true">P</span><span className="sidebar-label">Players</span></a></nav>
       <p className="sidebar-bottom sidebar-label">Takımlar, maçlar ve kadrolar</p>
     </aside>
   </>;

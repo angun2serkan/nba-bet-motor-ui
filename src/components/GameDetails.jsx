@@ -60,7 +60,7 @@ function PlayerTable({ detail, team, advanced = false }) {
       let reason = participation[player.participationStatus];
       if (didNotPlay) reason = 'Bu dönemde oynamadı';
       return <tr key={player.playerId}>
-        <th className="player-name"><PlayerName playerId={player.playerId} name={player.name} />{player.isStarter && <small>İlk beş</small>}
+        <th className="player-name"><PlayerName playerId={player.playerId} name={player.name} seasonEndYear={detail.seasonEndYear} />{player.isStarter && <small>İlk beş</small>}
           {retained(detail, team.teamSeasonId, dataset, value) && <small className="old-data">Önceki kayıt</small>}</th>
         {reason ? <td colSpan={columns.length} className="no-data">{reason}</td>
           : value ? <Cells columns={columns} value={value} detail={detail} teamId={team.teamSeasonId} playerId={player.playerId} dataset={dataset} /> : <td colSpan={columns.length} className="no-data">Bu dönem için veri yok</td>}

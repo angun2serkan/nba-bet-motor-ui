@@ -37,6 +37,8 @@ export function createApi(baseUrl = '') {
     return data;
   }
   return {
+    players: (filters = {}, signal) => request(`/api/players?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    playerSeason: (playerId, seasonEndYear, filters = {}, signal) => request(`/api/players/${encodeURIComponent(playerId)}/seasons/${encodeURIComponent(seasonEndYear)}?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 10, ...(filters.teamSeasonId ? { teamSeasonId: filters.teamSeasonId } : {}) })}`, { signal }),
     teams: signal => request('/api/teams', { signal }),
     teamSeason: (franchiseId, seasonEndYear, filters = {}, signal) => request(`/api/teams/${encodeURIComponent(franchiseId)}/seasons/${encodeURIComponent(seasonEndYear)}?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 5 })}`, { signal }),
     boxScores: (filters, signal) => request(`/api/box-scores?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),

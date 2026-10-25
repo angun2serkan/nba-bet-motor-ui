@@ -159,6 +159,6 @@ export default function DepthChartDetailPage({ api, connected, query, onQueryCha
       {!cards.length && <p className="notice warning">{baseline.mode === 'manual' && !dirty ? 'Kaydedilmiş manuel düzen boş.' : dirty ? 'Taslak boş. Kaydettiğinizde boş manuel düzen saklanır.' : 'Kaynak düzeninde oyuncu kartı yok.'}</p>}
     </>}
     {sourceLoading && <p className="empty" role="status">Kaynak sürümü yükleniyor…</p>}{sourceError && <div className="notice danger" role="alert">{sourceError} <button className="small-button" onClick={() => onQueryChange({ versionId: null })}>Güncel düzeni aç</button></div>}
-    {((!readOnly && currentEditor) || (readOnly && sourceDetail)) && (compact && !editing ? <CompactDepthChart cards={cards} /> : <DepthChartBoard cards={cards} editable={editable} showEmptyRanks={displayedProvider === 'espn' && sourceMode} onChange={changeCards} onGestureChange={setGesturing} />)}
+    {((!readOnly && currentEditor) || (readOnly && sourceDetail)) && (compact && !editing ? <CompactDepthChart cards={cards} seasonEndYear={team?.seasonEndYear} /> : <DepthChartBoard cards={cards} seasonEndYear={team?.seasonEndYear} editable={editable} showEmptyRanks={displayedProvider === 'espn' && sourceMode} onChange={changeCards} onGestureChange={setGesturing} />)}
   </section>;
 }

@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDepthFixture } from './mock-depth.mjs';
 import { createTeamsFixture } from './mock-teams.mjs';
+import { createPlayersFixture } from './mock-players.mjs';
 import { createNbaFixture } from './mock-nba.mjs';
 import { localIssues, reviewFields } from '../src/reviews.js';
 let scenario = 'success';
@@ -247,6 +248,7 @@ const depth = createDepthFixture(respond);
 const listing = createListingFixture();
 const nba = createNbaFixture();
 const teamPages = createTeamsFixture({ getLayout: teamId => depth.readLayout(teamId), getGame: game });
+const playerPages = createPlayersFixture({ getGame: game });
 export function fixtureRunDetail(run) {
   if (!run) return null;
   const blocked = /HTTP\s*403/i.test(run.errorText || '');
@@ -280,7 +282,12 @@ const server = http.createServer(async (request, response) => {
   requests.push({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body: body ? JSON.parse(body) : null });
   if (url.pathname === '/health/database') { response.writeHead(scenario === 'offline' ? 503 : 200, { 'Content-Type': 'text/plain' }); return response.end(scenario === 'offline' ? 'Unhealthy' : 'Healthy'); }
   if (url.pathname === '/api/scraping/active-run') return respond(response, 200, { run: depth.active() || (current?.status === 'running' ? { runId: current.runId, jobType: 'box_scores', status: current.status, executionState: current.executionState, canCancel: current.canCancel } : null) });
-  const teamResult = scenario.startsWith('teams') ? teamPages.handle(request.method, url) : null;
+  const playerResult = scenario.startsWith('players') ? playerPages.handle(request.method, url) : null;
+  if (playerResult) {
+    if (scenario === 'players-delayed' && /seasons\/2026$/.test(url.pathname)) return setTimeout(() => respond(response, playerResult.status, playerResult.body), 900);
+    return respond(response, playerResult.status, playerResult.body);
+  }
+  const teamResult = scenario.startsWith('teams') || scenario.startsWith('players') ? teamPages.handle(request.method, url) : null;
   if (teamResult) {
     if (scenario === 'teams-delayed' && /seasons\/2026$/.test(url.pathname)) return setTimeout(() => respond(response, teamResult.status, teamResult.body), 900);
     return respond(response, teamResult.status, teamResult.body);

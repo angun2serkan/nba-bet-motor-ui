@@ -36,6 +36,7 @@ export function createTeamsFixture({ getLayout = () => null, getGame = () => ({}
         const lal = seasonTeam(clubs[0], year), bos = seasonTeam(clubs[1], year);
         const teamId = old => old === 1 ? lal.teamSeasonId : bos.teamSeasonId;
         detail.game = { ...detail.game, gameId, gameDate: row.gameDate };
+        detail.seasonEndYear = year;
         detail.scopes = detail.scopes.filter(scope => scope.scopeNo <= 4).map(scope => ({ ...scope, gameId }));
         detail.teams = detail.teams.map(team => ({ ...team, teamSeasonId: teamId(team.teamSeasonId), name: team.teamSeasonId === 1 ? lal.name : bos.name,
           side: team.teamSeasonId === 1 ? row.side : row.side === 'home' ? 'away' : 'home', reportedScore: team.teamSeasonId === 1 ? row.teamScore : row.opponentScore }));

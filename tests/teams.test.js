@@ -22,7 +22,7 @@ test('team and game links retain one shared season, page and page size without c
   const team = { ...selection, page: 3, pageSize: 10, versionId: 15 };
   const detail = parseRoute(routeHref(paths.gameDetail, { ...team, gameId: 91, scopeNo: 2, sourceImportId: 14 }));
   assert.equal(detail.path, paths.gameDetail);
-  assert.deepEqual(detail.query, { ...team, gameId: 91, scopeNo: 2, sourceImportId: 14 });
+  assert.deepEqual(detail.query, { ...team, gameId: 91, scopeNo: 2, sourceImportId: 14, returnTo: '' });
   assert.deepEqual(parseRoute(routeHref(paths.teamDetail, detail.query)).query, team);
   assert.equal(parseRoute('#/teams/detail?franchiseId=1').query.pageSize, 5);
   assert.equal(parseRoute('#/teams/detail?franchiseId=1&pageSize=50').query.pageSize, 5);
