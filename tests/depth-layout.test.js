@@ -102,3 +102,39 @@ test('App-owned cache publishes a late save to a remounted editor without leakin
   assert.equal(returned[0].dirty, false); assert.equal(returned[0].pendingRequestId, null); assert.equal(team8.length, 0);
   stop(); unsubscribe8();
 });
+
+test('source preference gaps survive current, historical and reset views; a manual edit creates its own contiguous order', () => {
+  const gaps = [card(1, 10, 'PG', 1), card(2, 20, 'PG', 3), card(3, 10, 'SG', 5)];
+  const layout = source({ provider: 'espn', cards: gaps, sourceCards: gaps });
+  const editor = createLayoutEditor(layout);
+  assert.deepEqual(orders(editor.cards, 'PG'), [1, 3]); assert.deepEqual(orders(editor.cards, 'SG'), [5]);
+  assert.equal(isLayoutDirty(editor), false);
+  const historical = historicalLayoutCards(gaps.map(item => ({ ...item, sourceOrder: item.order })), 11);
+  assert.deepEqual(orders(historical, 'PG'), [1, 3]);
+  const staged = stageSourceLayout(createLayoutEditor(source({ mode: 'manual', cards: [], sourceCards: gaps })));
+  assert.deepEqual(orders(staged.cards, 'PG'), [1, 3]);
+  const changed = changeLayoutCards(editor, moveLayoutCard(editor.cards, id(2), 'PG', 0));
+  assert.equal(isLayoutDirty(changed), true);
+  assert.deepEqual(orders(changed.cards, 'PG'), [1, 2]);
+  assert.deepEqual(orders(changed.cards, 'SG'), [1]);
+  assert.deepEqual(layoutSaveRequest(changed).placements.filter(item => item.positionCode === 'PG').map(item => item.order), [1, 2]);
+  assert.deepEqual(orders(layout.sourceCards, 'PG'), [1, 3]);
+});
+
+test('a pre-ESPN unsaved draft cannot silently overwrite the first ESPN transition', () => {
+  const cached = changeLayoutCards(createLayoutEditor(source({ provider: 'basketball_reference' })), copyLayoutCard(cards, id(1), id(5)));
+  const espn = source({ provider: 'espn', currentSourceVersionId: 12, baseSourceVersionId: 12, layoutRevisionId: 20, cards: [card(9, 90, 'C', 1)] });
+  const reconciled = reconcileLayoutEditor(cached, espn);
+  assert.equal(reconciled.serverUpdate, espn); assert.equal(reconciled.cards.length, 5);
+  assert.throws(() => layoutSaveRequest(reconciled), /değişti/);
+  assert.equal(createLayoutEditor(reconciled.serverUpdate).baseline.provider, 'espn');
+});
+
+test('dragging a third source preference into the empty second slot records a manual rank change', () => {
+  const gaps = [card(1, 10, 'PG', 1), card(2, 20, 'PG', 3)];
+  const editor = createLayoutEditor(source({ cards: gaps, sourceCards: gaps }));
+  const moved = changeLayoutCards(editor, moveLayoutCard(editor.cards, id(2), 'PG', 1));
+  assert.equal(isLayoutDirty(moved), true); assert.equal(moved.intent, 'manual');
+  assert.deepEqual(orders(moved.cards, 'PG'), [1, 2]);
+  assert.deepEqual(orders(editor.cards, 'PG'), [1, 3]);
+});

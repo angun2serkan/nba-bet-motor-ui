@@ -22,6 +22,7 @@ export function createDepthLayoutFixture({ getTeam, getSourceCards }) {
     const manual = head?.kind === 'manual';
     const baseSourceVersionId = manual ? head.baseSourceVersionId : currentSourceVersionId;
     return { team: { teamSeasonId: teamId, seasonEndYear: team.seasonEndYear, teamName: team.teamName, brefCode: team.brefCode },
+      provider: team.provider || 'basketball_reference', sourceUrl: team.sourceUrl || null, fetchedAt: team.lastSuccessfulFetchedAt || null,
       layoutRevisionId: head?.revisionId ?? null, currentSourceVersionId, baseSourceVersionId,
       mode: manual ? 'manual' : 'source', newSourceAvailable: manual && currentSourceVersionId !== baseSourceVersionId,
       cards: clone(ordered(manual ? head.cards : source(teamId, currentSourceVersionId))), sourceCards: clone(ordered(source(teamId, currentSourceVersionId))) };
@@ -62,7 +63,7 @@ export function createDepthLayoutFixture({ getTeam, getSourceCards }) {
           return error(400, 'Kart kimliği, oyuncu, pozisyon veya sıra geçerli değil.');
         ids.add(cardId);
       }
-      for (const position of positions) {
+      for (const position of reset ? [] : positions) {
         const order = cards.filter(card => card.positionCode === position).map(card => card.order).sort((a, b) => a - b);
         if (order.some((value, index) => value !== index + 1)) return error(400, 'Sıralar birden başlayıp kesintisiz olmalıdır.');
       }

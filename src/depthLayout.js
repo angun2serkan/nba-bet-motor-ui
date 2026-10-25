@@ -1,15 +1,16 @@
 import { depthPositions } from './depthCharts.js';
 
-export function normalizeLayoutCards(cards) {
+export function normalizeLayoutCards(cards, preserveSourceOrder = false) {
   const ids = new Set();
   for (const card of cards) {
-    if (!card.cardId || ids.has(card.cardId) || !Number.isSafeInteger(card.playerId) || card.playerId < 1 || !depthPositions.includes(card.positionCode))
+    if (!card.cardId || ids.has(card.cardId) || !Number.isSafeInteger(card.playerId) || card.playerId < 1 || !depthPositions.includes(card.positionCode)
+      || !Number.isInteger(card.order) || card.order < 1)
       throw new Error('Oyuncu kartı kimliği veya pozisyonu geçersiz.');
     ids.add(card.cardId);
   }
   return depthPositions.flatMap(position => cards.filter(card => card.positionCode === position)
     .map((card, index) => ({ card, index })).sort((left, right) => left.card.order - right.card.order || left.index - right.index)
-    .map(({ card }, index) => ({ ...card, order: index + 1 })));
+    .map(({ card }, index) => ({ ...card, order: preserveSourceOrder ? card.order : index + 1 })));
 }
 
 export function moveLayoutCard(cards, cardId, positionCode, targetIndex) {
@@ -38,9 +39,9 @@ export function deleteLayoutCard(cards, cardId) {
 }
 
 export const layoutPlacements = cards => normalizeLayoutCards(cards).map(({ cardId, playerId, positionCode, order }) => ({ cardId, playerId, positionCode, order }));
-export const layoutKey = cards => JSON.stringify(layoutPlacements(cards));
+export const layoutKey = cards => JSON.stringify(normalizeLayoutCards(cards, true).map(({ cardId, playerId, positionCode, order }) => ({ cardId, playerId, positionCode, order })));
 export function createLayoutEditor(layout) {
-  return { baseline: layout, cards: normalizeLayoutCards(layout.cards), baseSourceVersionId: layout.baseSourceVersionId,
+  return { baseline: layout, cards: normalizeLayoutCards(layout.cards, layout.mode === 'source'), baseSourceVersionId: layout.baseSourceVersionId,
     intent: 'manual', serverUpdate: null, pendingRequestId: null, requestError: '', message: '' };
 }
 export function isLayoutDirty(editor) {
@@ -55,14 +56,14 @@ export function changeLayoutCards(editor, cards) {
 }
 export function stageSourceLayout(editor) {
   const latest = editor.serverUpdate || editor.baseline;
-  return { ...createLayoutEditor(latest), cards: normalizeLayoutCards(latest.sourceCards), baseSourceVersionId: latest.currentSourceVersionId,
+  return { ...createLayoutEditor(latest), cards: normalizeLayoutCards(latest.sourceCards, true), baseSourceVersionId: latest.currentSourceVersionId,
     intent: 'reset', message: 'Kaynak düzeni taslağa alındı. Kalıcı olması için Kaydet’i kullanın.' };
 }
 export function reconcileLayoutEditor(cached, server) {
   if (!cached || (!isLayoutDirty(cached) && !cached.pendingRequestId)) return createLayoutEditor(server);
   const old = cached.baseline;
   const changed = old.layoutRevisionId !== server.layoutRevisionId || old.currentSourceVersionId !== server.currentSourceVersionId
-    || old.baseSourceVersionId !== server.baseSourceVersionId;
+    || old.baseSourceVersionId !== server.baseSourceVersionId || old.provider !== server.provider;
   return { ...cached, serverUpdate: changed ? server : null };
 }
 export function reconcileLayoutRead(baselineAtStart, cached, server) {
@@ -78,7 +79,7 @@ export function layoutSaveRequest(editor) {
 export const historicalLayoutCards = (entries, versionId) => normalizeLayoutCards(entries.map(entry => ({
   cardId: `source:${versionId}:${entry.positionCode}:${entry.sourceOrder}:${entry.playerId}`,
   playerId: entry.playerId, playerName: entry.playerName, positionCode: entry.positionCode, order: entry.sourceOrder,
-})));
+})), true);
 
 // App owns the Map; subscribers also receive saves that finish after navigation.
 const subscriptions = new WeakMap();

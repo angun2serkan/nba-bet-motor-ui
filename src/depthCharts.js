@@ -1,4 +1,7 @@
 export const depthPositions = ['PG', 'SG', 'SF', 'PF', 'C'];
+export const espnDepthSeason = 2027;
+export const depthProviderLabel = provider => ({ espn: 'ESPN', basketball_reference: 'Basketball Reference' })[provider] || provider || '—';
+export const depthRankLabel = rank => ['Starter', '2nd', '3rd', '4th', '5th'][rank - 1] || `${rank}. tercih`;
 const sourceNumberFormat = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 3 });
 export const depthNumber = value => value == null ? '—' : sourceNumberFormat.format(value);
 export const depthLabels = {
@@ -18,11 +21,16 @@ export const depthListQuery = query => ({
 });
 export const timestamp = value => value ? new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Istanbul' }).format(new Date(value)) : '—';
 
-export function depthChartRequest(years, forceRefresh = false) {
+export function depthChartRequest(years, forceRefresh = false, provider = 'basketball_reference') {
   const seasonEndYears = [...new Set(years.map(Number))].sort((a, b) => a - b);
   if (!seasonEndYears.length || seasonEndYears.some(year => !Number.isInteger(year) || year < 1947 || year > 9999))
     throw new Error('En az bir uygun sezon seçin.');
-  return { seasonEndYears, forceRefresh: Boolean(forceRefresh) };
+  if (!['espn', 'basketball_reference'].includes(provider)) throw new Error('Geçerli bir depth chart kaynağı seçin.');
+  if (provider === 'espn' && (seasonEndYears.length !== 1 || seasonEndYears[0] !== espnDepthSeason))
+    throw new Error('ESPN depth chart yalnız 2026–27 sezonu için kullanılabilir.');
+  if (provider === 'basketball_reference' && seasonEndYears.some(year => year >= espnDepthSeason))
+    throw new Error('Basketball Reference yalnız geçmiş sezonlar için kullanılabilir. 2026–27 için ESPN’i seçin.');
+  return { seasonEndYears, forceRefresh: Boolean(forceRefresh), provider };
 }
 
 export function depthProgress(progress) {

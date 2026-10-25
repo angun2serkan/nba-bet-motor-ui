@@ -30,7 +30,7 @@ export function createApi(baseUrl = '') {
         503: 'Backend veya veritabanı henüz hazır değil. Biraz sonra tekrar deneyin.',
       };
       const validation = Object.values(data?.errors || {}).flat().join(' ');
-      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import'].includes(data?.title) ? data.detail : '';
+      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import', 'Invalid ESPN depth identities', 'ESPN depth identities changed'].includes(data?.title) ? data.detail : '';
       throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status, data);
     }
     if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
@@ -76,6 +76,8 @@ export function createApi(baseUrl = '') {
       expectedRevisionId: body.expectedRevisionId, expectedSourceVersionId: body.expectedSourceVersionId,
     } }),
     depthRuns: signal => request('/api/depth-charts/runs?limit=25', { signal }),
+    depthIdentities: (id, signal) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}/identities`, { signal }),
+    bindDepthIdentities: (id, teamId, body) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}/teams/${encodeURIComponent(teamId)}/identities`, { method: 'POST', body }),
     depthRun: (id, signal) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}`, { signal }),
     startDepth: body => request('/api/depth-charts/runs', { method: 'POST', body }),
     cancelDepth: id => request(`/api/depth-charts/runs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { season } from '../format.js';
-import { depthChartRequest, timestamp } from '../depthCharts.js';
+import { depthChartRequest, depthProviderLabel, timestamp } from '../depthCharts.js';
 import { paths } from '../routes.js';
 import DepthChartImportForm from '../components/DepthChartImportForm.jsx';
 import DepthChartRunStatus from '../components/DepthChartRunStatus.jsx';
+import EspnDepthIdentities from '../components/EspnDepthIdentities.jsx';
 import DepthChartRunTeams from '../components/DepthChartRunTeams.jsx';
 
 const savedRun = () => { try { return JSON.parse(localStorage.getItem('nba-depth-last-run'))?.runId ?? null; } catch { return null; } };
@@ -95,10 +96,10 @@ export default function DepthChartScrapePage({ api, connected, activeJob, query,
     return () => { controller.abort(); clearTimeout(timer); };
   }, [api, connected, runId, refreshCoverage, activeJob.refresh]);
 
-  async function start(years, forceRefresh) {
+  async function start(years, forceRefresh, provider) {
     setActionError(''); setStarting(true);
     try {
-      const request = depthChartRequest(years, forceRefresh);
+      const request = depthChartRequest(years, forceRefresh, provider);
       const accepted = await activeJob.runCommand('depth_charts', () => api.startDepth(request));
       if (mounted.current) current.current.onQueryChange({ runId: accepted.runId });
     } catch (error) { if (mounted.current) setActionError(error.message); }
@@ -132,10 +133,11 @@ export default function DepthChartScrapePage({ api, connected, activeJob, query,
     <DepthChartImportForm coverage={coverage} loading={coverageLoading} connected={connected} blocked={activeJob.blocked} starting={starting} onStart={start} />
     {recentRuns.length > 0 && <label className="run-history">Depth chart çalışma geçmişi<select value={runId || ''} onChange={event => onQueryChange({ runId: Number(event.target.value) })} disabled={starting || retrying}>
       {runId && !recentRuns.some(row => row.runId === runId) && <option value={runId}>#{runId}</option>}
-      {recentRuns.map(row => <option key={row.runId} value={row.runId}>#{row.runId} · {row.seasons.map(value => season(value.seasonEndYear)).join(', ')} · {timestamp(row.startedAt)}</option>)}
+      {recentRuns.map(row => <option key={row.runId} value={row.runId}>#{row.runId} · {depthProviderLabel(row.provider)} · {row.seasons.map(value => season(value.seasonEndYear)).join(', ')} · {timestamp(row.startedAt)}</option>)}
     </select></label>}
     {runError && !run && <p className="notice danger" role="alert">{runError}</p>}
     <DepthChartRunStatus run={run} error={runError} cancelling={cancelling} retrying={retrying} blocked={activeJob.blocked} onCancel={cancel} onRetry={retry} />
+    {run && <EspnDepthIdentities api={api} run={run} blocked={activeJob.blocked} retrying={retrying} onRetry={retry} />}
     {run && <DepthChartRunTeams key={run.runId} api={api} run={run} blocked={activeJob.blocked} retrying={retrying} onRetry={retry}
       onShowTeam={team => onNavigate(paths.depthChartDetail, { seasonEndYear: team.seasonEndYear, teamSeasonId: team.teamSeasonId })} />}
   </>;

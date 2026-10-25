@@ -253,3 +253,7 @@ tr:last-child td, tr:last-child th { border-bottom: 0; }
 .game-sources > label { display: block; max-width: 620px; }
 #source-game-url { min-width: 0; width: 100%; }
 @media (max-width: 550px) { .review-tabs > button { flex: 1; } .source-import-detail .section-heading { flex-wrap: wrap; } .source-mappings { grid-template-columns: minmax(0, 1fr); } }
+
+.depth-source-choice { display: flex; flex-direction: column; gap: .4rem; max-width: 28rem; margin: .75rem 0; }
+.depth-empty-rank { display: flex; justify-content: space-between; gap: .75rem; border: 1px dashed #dce3ec; border-radius: .5rem; padding: .8rem; color: #687589; font-size: .8rem; }
+.depth-card-rank { white-space: nowrap; }

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApi, ApiError } from '../src/api.js';
-import { canRetryDepthTarget, canRetryDiscovery, depthChartRequest, depthListQuery, depthNumber, depthProgress } from '../src/depthCharts.js';
+import { canRetryDepthTarget, canRetryDiscovery, depthChartRequest, depthListQuery, depthNumber, depthProgress, depthProviderLabel, depthRankLabel } from '../src/depthCharts.js';
 import { createDepthFixture } from './mock-depth.mjs';
 
 test('depth season selection uses sorted unique years and explicit refresh, with no game dates', () => {
-  assert.deepEqual(depthChartRequest([2027, '2023', 2023], true), { seasonEndYears: [2023, 2027], forceRefresh: true });
+  assert.deepEqual(depthChartRequest([2026, '2023', 2023], true), { seasonEndYears: [2023, 2026], forceRefresh: true, provider: 'basketball_reference' });
   assert.throws(() => depthChartRequest([]), /sezon/);
   assert.throws(() => depthChartRequest([2023.5]), /sezon/);
 });
@@ -52,9 +52,9 @@ test('depth API contracts preserve full-season bodies, independent read paths, p
   globalThis.fetch = async (url, options) => { calls.push({ url, options }); return Response.json({}); };
   try {
     const api = createApi('http://localhost:5080/');
-    await api.startDepth(depthChartRequest([2023, 2027]));
+    await api.startDepth(depthChartRequest([2023, 2026]));
     assert.equal(calls[0].url, 'http://localhost:5080/api/depth-charts/runs');
-    assert.deepEqual(JSON.parse(calls[0].options.body), { seasonEndYears: [2023, 2027], forceRefresh: false });
+    assert.deepEqual(JSON.parse(calls[0].options.body), { seasonEndYears: [2023, 2026], forceRefresh: false, provider: 'basketball_reference' });
     await api.depthCharts({ seasonEndYear: 2023, team: 'Los Angeles', state: '', page: 2, pageSize: 50 });
     assert.equal(new URL(calls[1].url).searchParams.get('team'), 'Los Angeles');
     assert.equal(new URL(calls[1].url).searchParams.has('state'), false);
@@ -78,4 +78,15 @@ test('structured active-job conflicts keep coordinator metadata while review con
     globalThis.fetch = async () => Response.json({ title: 'Review changed', detail: 'Güncel kaydı açın.' }, { status: 409 });
     await assert.rejects(createApi().saveReview(4, {}), /Güncel kaydı/);
   } finally { globalThis.fetch = original; }
+});
+
+test('ESPN depth imports are explicit current-season refreshes and BRef cannot replace them', () => {
+  assert.deepEqual(depthChartRequest([2027], true, 'espn'), { seasonEndYears: [2027], forceRefresh: true, provider: 'espn' });
+  assert.throws(() => depthChartRequest([2026], true, 'espn'), /2026–27/);
+  assert.throws(() => depthChartRequest([2026, 2027], true, 'espn'), /2026–27/);
+  assert.throws(() => depthChartRequest([2027]), /geçmiş/);
+  assert.throws(() => depthChartRequest([2028]), /geçmiş/);
+  assert.throws(() => depthChartRequest([2026], false, 'unknown'), /kaynağı/);
+  assert.equal(depthProviderLabel('espn'), 'ESPN');
+  assert.deepEqual([1, 2, 3, 4, 5].map(depthRankLabel), ['Starter', '2nd', '3rd', '4th', '5th']);
 });

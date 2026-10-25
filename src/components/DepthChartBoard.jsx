@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { depthPositions } from '../depthCharts.js';
+import { depthPositions, depthRankLabel } from '../depthCharts.js';
 import { copyLayoutCard, deleteLayoutCard, layoutKey, moveLayoutCard } from '../depthLayout.js';
 
-export default function DepthChartBoard({ cards, editable = false, onChange, onGestureChange }) {
+export default function DepthChartBoard({ cards, editable = false, showEmptyRanks = false, onChange, onGestureChange }) {
   const board = useRef(null);
   const scrollArea = useRef(null);
   const handles = useRef(new Map());
@@ -80,7 +80,7 @@ export default function DepthChartBoard({ cards, editable = false, onChange, onG
   function startKeyboard(event, card) {
     if (!editable || gesture.current || ![' ', 'Enter'].includes(event.key)) return;
     event.preventDefault(); event.stopPropagation();
-    publish({ mode: 'keyboard', cardId: card.cardId, origin: cards, active: true, positionCode: card.positionCode, index: card.order - 1 });
+    publish({ mode: 'keyboard', cardId: card.cardId, origin: cards, active: true, positionCode: card.positionCode, index: cards.filter(item => item.positionCode === card.positionCode).findIndex(item => item.cardId === card.cardId) });
     board.current.focus({ preventScroll: true }); latest.current.onGestureChange?.(true);
     setAnnouncement(`${card.playerName} seçildi. Yön tuşlarıyla taşıyın; Enter ile bırakın, Escape ile iptal edin.`);
   }
@@ -129,20 +129,20 @@ export default function DepthChartBoard({ cards, editable = false, onChange, onG
           const entries = visible.filter(card => card.positionCode === position);
           return <section className={`depth-board-column ${drag?.active && drag.positionCode === position ? 'drop-active' : ''}`} key={position} data-layout-position={position} aria-labelledby={`layout-${position}`}>
             <h3 id={`layout-${position}`} tabIndex={-1}>{position} <span className="count">{entries.length}</span></h3>
-            <ol className="depth-card-list">{entries.map(card => <li key={card.cardId} className={`depth-player-card ${draggingCard?.cardId === card.cardId ? 'is-dragged' : ''}`} data-layout-card={card.cardId}>
-              <div className="depth-card-heading"><span className="depth-card-rank">{card.order}</span><strong>{card.playerName}</strong>{editable && <button className="depth-drag-handle" ref={node => { if (node) handles.current.set(card.cardId, node); else handles.current.delete(card.cardId); }} aria-label={`${card.playerName}, ${position}, sıra ${card.order}: taşı`} aria-pressed={draggingCard?.cardId === card.cardId} disabled={Boolean(drag && drag.cardId !== card.cardId)} onPointerDown={event => startPointer(event, card)} onKeyDown={event => startKeyboard(event, card)}>↕</button>}</div>
+            <ol className="depth-card-list">{(showEmptyRanks && !drag?.active ? Array.from({ length: Math.max(5, ...entries.map(card => card.order)) }, (_, index) => entries.find(card => card.order === index + 1) || { empty: true, order: index + 1 }) : entries).map(card => card.empty ? <li key={`empty:${position}:${card.order}`} className="depth-empty-rank"><span>{depthRankLabel(card.order)}</span><span>—</span></li> : <li key={card.cardId} value={card.order} className={`depth-player-card ${draggingCard?.cardId === card.cardId ? 'is-dragged' : ''}`} data-layout-card={card.cardId}>
+              <div className="depth-card-heading"><span className="depth-card-rank" title={`${card.order}. tercih`}>{depthRankLabel(card.order)}</span><strong>{card.playerName}</strong>{editable && <button className="depth-drag-handle" ref={node => { if (node) handles.current.set(card.cardId, node); else handles.current.delete(card.cardId); }} aria-label={`${card.playerName}, ${position}, sıra ${card.order}: taşı`} aria-pressed={draggingCard?.cardId === card.cardId} disabled={Boolean(drag && drag.cardId !== card.cardId)} onPointerDown={event => startPointer(event, card)} onKeyDown={event => startKeyboard(event, card)}>↕</button>}</div>
               {editable && <div className="depth-card-controls">
                 <label>Pozisyon<select value={position} disabled={Boolean(drag)} aria-label={`${card.playerName} kartının pozisyonu`} onChange={event => {
                   const target = event.target.value; const next = moveLayoutCard(cards, card.cardId, target, cards.filter(item => item.positionCode === target).length);
                   apply(next, `${card.playerName}, ${target} pozisyonuna taşındı.`, card.cardId, target);
                 }}>{depthPositions.map(code => <option key={code}>{code}</option>)}</select></label>
-                <div className="depth-card-actions"><button className="small-button" disabled={Boolean(drag) || card.order === 1} aria-label={`${card.playerName} kartını yukarı taşı`} onClick={() => apply(moveLayoutCard(cards, card.cardId, position, card.order - 2), `${card.playerName} yukarı taşındı.`, card.cardId, position)}>↑</button>
-                  <button className="small-button" disabled={Boolean(drag) || card.order === entries.length} aria-label={`${card.playerName} kartını aşağı taşı`} onClick={() => apply(moveLayoutCard(cards, card.cardId, position, card.order), `${card.playerName} aşağı taşındı.`, card.cardId, position)}>↓</button>
+                <div className="depth-card-actions"><button className="small-button" disabled={Boolean(drag) || entries.indexOf(card) === 0} aria-label={`${card.playerName} kartını yukarı taşı`} onClick={() => apply(moveLayoutCard(cards, card.cardId, position, entries.indexOf(card) - 1), `${card.playerName} yukarı taşındı.`, card.cardId, position)}>↑</button>
+                  <button className="small-button" disabled={Boolean(drag) || entries.indexOf(card) === entries.length - 1} aria-label={`${card.playerName} kartını aşağı taşı`} onClick={() => apply(moveLayoutCard(cards, card.cardId, position, entries.indexOf(card) + 1), `${card.playerName} aşağı taşındı.`, card.cardId, position)}>↓</button>
                   <button className="small-button" disabled={Boolean(drag)} onClick={() => { const id = crypto.randomUUID(); apply(copyLayoutCard(cards, card.cardId, id), `${card.playerName} için ayrı bir kart kopyalandı.`, id, position); }}>Kopyala</button>
-                  <button className="small-button" disabled={Boolean(drag)} aria-label={`${card.playerName} kartını sil`} onClick={() => { const next = deleteLayoutCard(cards, card.cardId); const neighbour = next.filter(item => item.positionCode === position)[Math.max(0, card.order - 2)]; apply(next, `${card.playerName} kartı taslaktan silindi.`, neighbour?.cardId, position); }}>Sil</button></div>
+                  <button className="small-button" disabled={Boolean(drag)} aria-label={`${card.playerName} kartını sil`} onClick={() => { const next = deleteLayoutCard(cards, card.cardId); const neighbour = next.filter(item => item.positionCode === position)[Math.max(0, entries.indexOf(card) - 1)]; apply(next, `${card.playerName} kartı taslaktan silindi.`, neighbour?.cardId, position); }}>Sil</button></div>
               </div>}
             </li>)}</ol>
-            {!entries.length && <p className="depth-empty-position">{editable ? 'Kartları buraya taşıyabilirsiniz.' : 'Bu pozisyonda oyuncu yok.'}</p>}
+            {!entries.length && !showEmptyRanks && <p className="depth-empty-position">{editable ? 'Kartları buraya taşıyabilirsiniz.' : 'Bu pozisyonda oyuncu yok.'}</p>}
           </section>;
         })}
       </div>

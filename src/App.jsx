@@ -76,6 +76,6 @@ export default function App() {
     {route.path === paths.boxScores && <BoxScoreListPage {...props} />}
     {route.path === paths.depthCharts && <DepthChartListPage {...props} />}
     {depthDetail && <DepthChartDetailPage {...props} draftCache={layoutDraftCache.current} />}
-    <footer className="app-footer">Yalnızca normal sezon · Basketball Reference / NBA.com</footer>
+    <footer className="app-footer">Yalnızca normal sezon · Basketball Reference / NBA.com / ESPN</footer>
   </main>;
 }

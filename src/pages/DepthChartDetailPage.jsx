@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { paths } from '../routes.js';
 import { season } from '../format.js';
-import { depthListQuery, timestamp } from '../depthCharts.js';
+import { depthListQuery, depthProviderLabel, timestamp } from '../depthCharts.js';
 import { changeLayoutCards, createLayoutEditor, historicalLayoutCards, isLayoutDirty, layoutSaveRequest,
   reconcileLayoutEditor, reconcileLayoutRead, stageSourceLayout, storeLayoutEditor, subscribeLayoutEditor } from '../depthLayout.js';
 import DepthChartBoard from '../components/DepthChartBoard.jsx';
@@ -71,6 +71,10 @@ export default function DepthChartDetailPage({ api, connected, query, onQueryCha
   const readOnly = Boolean(versionId);
   const editable = connected && Boolean(currentEditor) && !readOnly && !loading && !busy && !missing;
   const cards = readOnly ? sourceDetail ? historicalLayoutCards(sourceDetail.entries, versionId) : [] : currentEditor?.cards || [];
+  const displayedProvider = readOnly ? sourceDetail?.source?.provider || sourceDetail?.version?.provider : baseline?.provider;
+  const displayedSourceUrl = readOnly ? sourceDetail?.source?.url : baseline?.sourceUrl;
+  const displayedFetchedAt = readOnly ? sourceDetail?.source?.fetchedAt : baseline?.fetchedAt;
+  const sourceMode = readOnly || currentEditor?.intent === 'reset' || baseline?.mode === 'source' && !dirty;
   const playerCount = new Set(cards.map(card => card.playerId)).size;
 
   useEffect(() => {
@@ -127,11 +131,11 @@ export default function DepthChartDetailPage({ api, connected, query, onQueryCha
     {!connected && <p className="notice warning">Backend bağlantısı yok. Yerel taslağınız korunuyor; kaydetmek için bağlantıyı yenileyin.</p>}
     {loading && <p className="muted small" role="status">Güncel düzen kontrol ediliyor…</p>}{error && <p className="notice danger" role="alert">{error}</p>}
     {missing && <p className="empty">Bu takım için kayıtlı depth chart bulunamadı.</p>}
-    {team && <div className="depth-layout-summary"><span className={`badge ${dirty && !readOnly ? 'warning' : 'neutral'}`}>{readOnly ? 'Kaynak sürümü · salt okunur' : busy ? 'Kaydediliyor…' : dirty ? 'Kaydedilmemiş değişiklikler' : baseline?.mode === 'manual' ? 'Kaydedilmiş manuel düzen' : 'Kaynak düzeni'}</span><span className="muted small">{cards.length} kart · {playerCount} oyuncu</span><a href={sourceDetail?.source.url || `https://www.basketball-reference.com/teams/${encodeURIComponent(team.brefCode)}/${team.seasonEndYear}_depth.html`} target="_blank" rel="noreferrer">Kaynak sayfa</a></div>}
+    {team && <div className="depth-layout-summary"><span className={`badge ${dirty && !readOnly ? 'warning' : 'neutral'}`}>{readOnly ? 'Kaynak sürümü · salt okunur' : busy ? 'Kaydediliyor…' : dirty ? 'Kaydedilmemiş değişiklikler' : baseline?.mode === 'manual' ? 'Kaydedilmiş manuel düzen' : 'Kaynak düzeni'}</span><span className="muted small">{cards.length} kart · {playerCount} oyuncu</span><span className="badge neutral">{depthProviderLabel(displayedProvider)}</span><span className="muted small">Kaynak çekimi · {timestamp(displayedFetchedAt)}</span>{displayedSourceUrl && <a href={displayedSourceUrl} target="_blank" rel="noreferrer">Kaynak sayfa</a>}</div>}
     {versionsError && <p className="notice warning">Kaynak sürümleri yüklenemedi. {versionsError}</p>}
-    {(versions.length > 0 || versionId) && <label className="depth-version">Görünüm<select value={versionId || ''} onChange={event => onQueryChange({ versionId: event.target.value ? Number(event.target.value) : null })}><option value="">Güncel düzen</option>{versionId && !versions.some(version => version.versionId === versionId) && <option value={versionId}>Kaynak sürümü #{versionId}</option>}{versions.map(version => <option key={version.versionId} value={version.versionId}>Kaynak #{version.versionId} · {timestamp(version.createdAt)}</option>)}</select></label>}
+    {(versions.length > 0 || versionId) && <label className="depth-version">Görünüm<select value={versionId || ''} onChange={event => onQueryChange({ versionId: event.target.value ? Number(event.target.value) : null })}><option value="">Güncel düzen</option>{versionId && !versions.some(version => version.versionId === versionId) && <option value={versionId}>Kaynak sürümü #{versionId}</option>}{versions.map(version => <option key={version.versionId} value={version.versionId}>Kaynak #{version.versionId} · {depthProviderLabel(version.provider)} · {timestamp(version.fetchedAt || version.createdAt)}</option>)}</select></label>}
     {readOnly && dirty && <p className="notice warning">Kaydedilmemiş düzeniniz korunuyor. Düzenlemeye devam etmek için Güncel düzen’i açın.</p>}
-    {readOnly && <p className="form-help">Bu görünüm saklanan kaynak sırasıdır. Günlük aktif kadro veya ilk beş anlamı yüklenmez.</p>}
+    {readOnly && <p className="form-help">{displayedProvider === 'espn' ? 'ESPN’in pozisyon başına Starter–5th tercih sırası gösterilir. Boş tercihler boş kalır.' : 'Bu görünüm saklanan kaynak sırasıdır. Günlük aktif kadro veya ilk beş anlamı yüklenmez.'}</p>}
     {!readOnly && currentEditor && <>
       {currentEditor.serverUpdate && <div className="notice warning" role="alert"><p>Kaynak veya kayıtlı düzen başka bir işlemle değişti. Yerel taslağınız korunuyor; güncel durumu almadan kaydedilemez.</p><button className="small-button" disabled={busy || gesturing} onClick={discard}>Güncel kayıtlı düzeni yükle</button></div>}
       {baseline.newSourceAvailable && !currentEditor.serverUpdate && <p className="notice warning">Kaynakta daha yeni bir sürüm var. Manuel düzeniniz korunuyor. Güncel kaynak düzenini taslağa alarak başlayabilirsiniz.</p>}
@@ -141,6 +145,6 @@ export default function DepthChartDetailPage({ api, connected, query, onQueryCha
       {!cards.length && <p className="notice warning">{baseline.mode === 'manual' && !dirty ? 'Kaydedilmiş manuel düzen boş.' : dirty ? 'Taslak boş. Kaydettiğinizde boş manuel düzen saklanır.' : 'Kaynak düzeninde oyuncu kartı yok.'}</p>}
     </>}
     {sourceLoading && <p className="empty" role="status">Kaynak sürümü yükleniyor…</p>}{sourceError && <div className="notice danger" role="alert">{sourceError} <button className="small-button" onClick={() => onQueryChange({ versionId: null })}>Güncel düzeni aç</button></div>}
-    {((!readOnly && currentEditor) || (readOnly && sourceDetail)) && <DepthChartBoard cards={cards} editable={editable} onChange={changeCards} onGestureChange={setGesturing} />}
+    {((!readOnly && currentEditor) || (readOnly && sourceDetail)) && <DepthChartBoard cards={cards} editable={editable} showEmptyRanks={displayedProvider === 'espn' && sourceMode} onChange={changeCards} onGestureChange={setGesturing} />}
   </section>;
 }
