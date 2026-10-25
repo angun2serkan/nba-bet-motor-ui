@@ -2,9 +2,13 @@ export const paths = {
   scrapeBoxScores: '/scrape/box-scores', scrapeDepthCharts: '/scrape/depth-charts',
   reviews: '/list/reviews', boxScores: '/list/box-scores', depthCharts: '/list/depth-charts',
   depthChartDetail: '/list/depth-charts/detail',
+  teams: '/teams', teamDetail: '/teams/detail', gameDetail: '/games/detail',
 };
 const common = { seasonEndYear: '', team: '', page: 1, pageSize: 25 };
 const definitions = {
+  [paths.teams]: {},
+  [paths.teamDetail]: { franchiseId: null, seasonEndYear: '', page: 1, pageSize: 5, versionId: null },
+  [paths.gameDetail]: { gameId: null, scopeNo: 0, sourceImportId: null, franchiseId: null, seasonEndYear: '', page: 1, pageSize: 5, versionId: null },
   [paths.scrapeBoxScores]: { runId: null },
   [paths.scrapeDepthCharts]: { runId: null },
   [paths.reviews]: { ...common, fromDate: '', toDate: '', status: '', reviewId: null, tab: '', importId: null, importStatus: '', importPage: 1, importPageSize: 25 },
@@ -23,7 +27,10 @@ export function normalizeQuery(path, values = {}) {
     const value = values[key];
     if (value == null || value === '') return [key, fallback];
     if (key === 'page' || key === 'importPage') return [key, positive(value, 1, 100000)];
-    if (key === 'pageSize' || key === 'importPageSize') return [key, [25, 50, 100].includes(Number(value)) ? Number(value) : 25];
+    if (key === 'pageSize' || key === 'importPageSize') {
+      const sizes = [paths.teamDetail, paths.gameDetail].includes(path) ? [5, 10, 25] : [25, 50, 100];
+      return [key, sizes.includes(Number(value)) ? Number(value) : fallback];
+    }
     if (key === 'seasonEndYear') return [key, positive(value, '', 9999) >= 1947 ? String(Number(value)) : ''];
     if (key === 'scopeNo') return [key, Number(value) === 0 ? 0 : positive(value, 0, 99)];
     if (key.endsWith('Id')) return [key, positive(value, null)];

@@ -1,5 +1,18 @@
 # NBA Bet Motor UI
 
+
+## Sol menü ve Teams
+
+Sol menü masaüstünde daraltılabilir; tercih tarayıcıda saklanır. Mobilde kapalı başlar, menü düğmesiyle ekran üzerine açılır; Escape, dış alan veya bağlantı seçimiyle kapanır. **Scrape → Box-score / Depth chart / Review** veri toplama ve inceleme akışlarını açar. **Teams** günümüz sezonundaki takımları franchise başına bir kez listeler; sezon varsayılanı backend'den gelir.
+
+Takım sayfası `#/teams/detail?franchiseId=...&seasonEndYear=2027` adresindedir. Tek sezon seçici depth chart ile maçları birlikte değiştirir. `GET /api/teams/{franchiseId}/seasons/{year}?page=1&pageSize=5` ortak yanıtı iki bölümü birden besler; ilk açılış, sezon değişimi ve pagination ayrı depth chart isteği göndermez. Geç kalan istekler iptal edilir. Depth chart veya maçlardan yalnız biri mevcutsa diğer alan boş gösterilir.
+
+Depth chart üstte kompakt tercih tablosudur; **Düzenle** mevcut sürükleme, klavye, Kopyala/Sil ve sürüm kontrollü kaydetmeyi açar. **Kaynak geçmişi** isteğe bağlı yüklenir. Takım/sezon taslağı sayfalama veya gezinme sırasında bellekte korunur; kalıcı kayıt için Kaydet gerekir. Maç tablosu yeniden eskiye, varsayılan **5**, isteğe bağlı **10 / 25** kayıt gösterir. **View details** ayrı `#/games/detail?gameId=...` sayfasını açar; takım/season/page/pageSize dönüş bağlamı URL'de korunur. Bütün Box-Scores ve depth chart arşivi Teams altındaki bağlantılardan, eski adreslerden ve mevcut Scrape sonuçlarından erişilebilir.
+
+Depth chart ve box-score oyuncu adları ortak `PlayerName` bileşeninde kanonik `PlayerId` taşır; kart kopyası yeni kart kimliği kullanırken aynı oyuncu kimliğini korur. Gelecekte oyuncu profil bağlantıları bu bileşene eklenebilir; şu an oyuncu sayfası oluşturulmaz. Bu UI güncellemesi yeni npm bağımlılığı veya DB migration gerektirmez.
+
+Sentetik tarayıcı kontrolünde `POST /__test` için `{ "scenario": "teams" }` kullanın: franchise 1 Lakers, franchise 2 Celtics, 2026–27'de 17 maç, geçmiş sezonda 7 maç ve boş depth chart. `teams-delayed` geçmiş sezon yanıtını 900 ms geciktirir. Fixture kaynak veya gerçek veritabanına erişmez.
+
 Sade React + Vite arayüzü. Sezon/tarih seçerek scrape başlatır; ilerlemeyi gösterir ve kaydedilmiş maçların takım/oyuncu istatistiklerini çeyrek ve uzatma bazında görüntüler.
 
 ## Çalıştırma
@@ -79,7 +92,7 @@ Backend hatalı bir kaynak sayısını `null` kaydederse maç detayındaki ilgil
 
 ## Veri İnceleme
 
-**List → Review** sayfası, line-score ile box-score uyuşmazlıklarını listeler. Sezon, takım adı/kodu, tarih aralığı ve durumla filtreleyin; **İncele** ile kaydı açın. Güvenilir maç/çeyrek skorları düzenlenmez. Maç toplamı, çeyrek ve uzatma düğmelerinden ilgili döneme geçip takım ve oyuncu temel istatistiklerini düzenleyin. Her alanın altında orijinal kaynak değeri bulunur; değişen alanlar mavi, tutarsız alanlar sarıdır. Sayı alanı ilk sütundadır.
+**Scrape → Review** sayfası, line-score ile box-score uyuşmazlıklarını listeler. Sezon, takım adı/kodu, tarih aralığı ve durumla filtreleyin; **İncele** ile kaydı açın. Güvenilir maç/çeyrek skorları düzenlenmez. Maç toplamı, çeyrek ve uzatma düğmelerinden ilgili döneme geçip takım ve oyuncu temel istatistiklerini düzenleyin. Her alanın altında orijinal kaynak değeri bulunur; değişen alanlar mavi, tutarsız alanlar sarıdır. Sayı alanı ilk sütundadır.
 
 - **Taslağı kaydet:** düzenlemeleri saklar, kullanılan istatistikleri değiştirmez.
 - **Düzeltmeleri onayla:** kontroller geçince gerekçe ve onaylayan adıyla verileri yayınlar. Kesin doğrulama backend’de yapılır.
@@ -178,7 +191,7 @@ Tarih filtreleri **NBA maç günü** içindir; Türkiye’de maçın gece yarıs
 
 **List → Box-Scores** aynı kanonik maçı tek satırda gösterir. Kaynak rozetleri ve **Kaynak kaydı** filtresi o kaynaktan kayıt bulunmasını belirtir; kullanılan istatistiklerin kaynağını değiştirmez. Maç detayının altındaki **Maçın kaynak kayıtları** NBA’nin saklanan değerlerini salt okunur açar ve Review kaydına bağlar. NBA v1 kaynak görünümünde maç toplamı temel istatistikleri ile dönem skorları vardır; dönem box-score ve gelişmiş istatistikler varmış gibi doldurulmaz. Eksik/geçersiz alan `—`, gerçek sıfır `0` gösterilir. Doğrulanmamış takım TOV toplamı da boş değer ve kaynak uyarısıyla korunur.
 
-**List → Review → NBA kaynak kayıtları** kimlik eşleştirmelerini ve kaynak farklarını yönetir:
+**Scrape → Review → NBA kaynak kayıtları** kimlik eşleştirmelerini ve kaynak farklarını yönetir:
 
 - `pending_identity`: takım/sezon veya franchise ve her NBA oyuncusu için açık seçim gerekir. **Yeni oyuncu oluştur** ayrı kanonik oyuncu oluşturur. **Tek adaylı önerileri uygula** yalnız insan tarafından basıldığında seçimleri doldurur; otomatik göndermez.
 - `conflict`: mevcut kullanılan değer ile gelen NBA değeri yan yana gösterilir. Eşleştirmeler ve gerekçe kaydedildikten sonra farklar yeniden kontrol edilir. NBA değerlerini yayımlama ayrı, başlangıçta kapalı onay kutusudur. Onaylı manuel düzeltme varsa bu seçenek kapalıdır; mevcut onaylı istatistikler korunur.

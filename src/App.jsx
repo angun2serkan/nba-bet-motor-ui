@@ -10,17 +10,18 @@ import DepthChartScrapePage from './pages/DepthChartScrapePage.jsx';
 import DepthChartListPage from './pages/DepthChartListPage.jsx';
 import DepthChartDetailPage from './pages/DepthChartDetailPage.jsx';
 import ReviewPage from './pages/ReviewPage.jsx';
+import TeamsPage from './pages/TeamsPage.jsx';
+import TeamDetailPage from './pages/TeamDetailPage.jsx';
+import GameDetailPage from './pages/GameDetailPage.jsx';
+import Sidebar from './components/Sidebar.jsx';
+import { readSidebarPreference, writeSidebarPreference } from './sidebar.js';
 
 const api = createApi(import.meta.env.VITE_API_BASE_URL || '');
-const groups = [
-  { id: 'scrape', label: 'Scrape', pages: [[paths.scrapeBoxScores, 'Box-Scores'], [paths.scrapeDepthCharts, 'Depth Charts']] },
-  { id: 'list', label: 'List', pages: [[paths.reviews, 'Review'], [paths.boxScores, 'Box-Scores'], [paths.depthCharts, 'Depth Charts']] },
-];
 export default function App() {
   const route = useHashRoute();
   const [connection, setConnection] = useState('checking');
-  const [openMenu, setOpenMenu] = useState(null);
-  const navRef = useRef(null);
+  const [collapsed, setCollapsed] = useState(() => { try { return readSidebarPreference(window.localStorage); } catch { return false; } });
+  const toggleSidebar = () => setCollapsed(value => { try { writeSidebarPreference(window.localStorage, !value); } catch { /* Storage access can be disabled by the browser. */ } return !value; });
   const connectionRequest = useRef(null);
   const draftCache = useRef(new Map());
   const layoutDraftCache = useRef(new Map());
@@ -42,34 +43,26 @@ export default function App() {
     catch (error) { if (error.name !== 'AbortError') setConnection('disconnected'); }
   }, []);
   useEffect(() => { void connect(); return () => connectionRequest.current?.abort(); }, [connect]);
-  useEffect(() => {
-    const dismiss = event => { if (!navRef.current?.contains(event.target)) setOpenMenu(null); };
-    const escape = event => { if (event.key === 'Escape') { setOpenMenu(null); navRef.current?.querySelector('[aria-expanded="true"]')?.focus(); } };
-    document.addEventListener('pointerdown', dismiss); document.addEventListener('keydown', escape);
-    return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', escape); };
-  }, []);
-  useEffect(() => { setOpenMenu(null); }, [route.path]);
   const connected = connection === 'connected';
   const activeJob = useActiveJob(api, connected);
   const props = { api, connected, query: route.query, onQueryChange: route.changeQuery, onNavigate: route.navigate };
   const depthDetail = route.path === paths.depthChartDetail;
-  const activePage = depthDetail ? paths.depthCharts : route.path;
+  const pageTitles = { [paths.scrapeBoxScores]: 'Scrape / Box-score', [paths.scrapeDepthCharts]: 'Scrape / Depth chart', [paths.reviews]: 'Scrape / Review', [paths.teams]: 'Teams', [paths.teamDetail]: 'Teams / Takım detayı', [paths.gameDetail]: 'Teams / Maç detayı', [paths.boxScores]: 'Box-Scores', [paths.depthCharts]: 'Depth chart arşivi', [paths.depthChartDetail]: 'Depth chart arşivi / Takım detayı' };
   const showActiveRun = () => route.navigate(activeJob.run.jobType === 'depth_charts' ? paths.scrapeDepthCharts : paths.scrapeBoxScores, { runId: activeJob.run.runId });
-  return <main className="app">
+  return <div className={`app-shell ${collapsed ? 'sidebar-is-collapsed' : ''}`}><Sidebar route={route} collapsed={collapsed} onCollapse={toggleSidebar} /><main className="app app-content" id="main-content">
     <header className="app-header">
       <div><p className="eyebrow">NBA VERİLERİ</p><h1>NBA Bet Motor</h1><p className="muted">Maç ve depth chart verilerini çek, filtrele ve incele.</p></div>
       <div className="connection"><span className={`badge ${connected ? 'success' : connection === 'checking' ? 'neutral' : 'danger'}`}>{connected ? 'Backend bağlı' : connection === 'checking' ? 'Bağlantı kontrol ediliyor' : 'Backend bağlantısı yok'}</span>
         <button className="text-button" disabled={connection === 'checking'} onClick={connect}>Bağlantıyı yenile</button></div>
     </header>
-    <nav className="main-nav" aria-label="Ana menü" ref={navRef}>{groups.map(group => <div className="nav-group" key={group.id}>
-      <button className={`nav-toggle ${route.path.startsWith(`/${group.id}/`) ? 'active' : ''}`} aria-expanded={openMenu === group.id} aria-controls={`nav-${group.id}`} onClick={() => setOpenMenu(value => value === group.id ? null : group.id)}>{group.label} <span aria-hidden="true">▾</span></button>
-      {openMenu === group.id && <div className="nav-menu" id={`nav-${group.id}`}>{group.pages.map(([path, title]) => <a key={path} href={route.href(path)} aria-current={activePage === path ? 'page' : undefined} onClick={event => { if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); route.navigate(path); setOpenMenu(null); } }}>{title}</a>)}</div>}
-    </div>)}</nav>
-    <p className="page-location">{route.path.startsWith('/scrape/') ? 'Scrape' : 'List'} <span aria-hidden="true">/</span> {groups.flatMap(group => group.pages).find(([path]) => path === activePage)?.[1]}{depthDetail && <> <span aria-hidden="true">/</span> Takım detayı</>}</p>
+    <p className="page-location">{pageTitles[route.path]}</p>
     {connected && activeJob.run && <div className="notice warning active-job" role="status"><span>{jobTypeLabel(activeJob.run.jobType)} çalışması #{activeJob.run.runId} aktif. Yeni veri çekimi bu iş tamamlanınca açılır.</span><button className="small-button" onClick={showActiveRun}>Çalışmayı göster</button></div>}
     {connected && activeJob.status === 'checking' && <p className="muted small" role="status">Aktif çalışma kontrol ediliyor…</p>}
     {connected && activeJob.error && <div className="notice warning active-job" role="alert"><span>Aktif çalışma bilgisi doğrulanamadı. {activeJob.error}</span><button className="small-button" onClick={() => activeJob.refresh()}>Durumu yenile</button></div>}
     {!connected && connection !== 'checking' && <p className="notice warning" role="status">Backend bağlantısı kurulamadı. Backend’i çalıştırıp bağlantıyı yenileyin.</p>}
+    {route.path === paths.teams && <TeamsPage {...props} />}
+    {route.path === paths.teamDetail && <TeamDetailPage {...props} draftCache={layoutDraftCache.current} />}
+    {route.path === paths.gameDetail && <GameDetailPage {...props} />}
     {route.path === paths.scrapeBoxScores && <BoxScoreScrapePage {...props} activeJob={activeJob} />}
     {route.path === paths.scrapeDepthCharts && <DepthChartScrapePage {...props} activeJob={activeJob} />}
     {route.path === paths.reviews && <ReviewPage {...props} draftCache={draftCache.current} sourceDraftCache={sourceDraftCache.current} onChanged={() => {}} />}
@@ -77,5 +70,5 @@ export default function App() {
     {route.path === paths.depthCharts && <DepthChartListPage {...props} />}
     {depthDetail && <DepthChartDetailPage {...props} draftCache={layoutDraftCache.current} />}
     <footer className="app-footer">Yalnızca normal sezon · Basketball Reference / NBA.com / ESPN</footer>
-  </main>;
+  </main></div>;
 }

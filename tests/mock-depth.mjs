@@ -6,7 +6,7 @@ export function createDepthFixture(respond) {
   let current = null;
   let nextId = 100;
   let sourceVersionId = 2;
-  const isEspn = () => scenario.startsWith('depth-espn');
+  const isEspn = () => scenario.startsWith('depth-espn') || scenario.startsWith('teams');
   let identitiesBound = false;
   let timers = [];
   const histories = new Map();
@@ -73,6 +73,7 @@ export function createDepthFixture(respond) {
     }
   }
   return {
+    readLayout(teamId) { return layout.handle('GET', new URL(`http://test/api/depth-charts/teams/${teamId}/layout`))?.body || null; },
     reset(control = {}) {
       if (control.scenario) {
         layout.reset();
@@ -83,7 +84,7 @@ export function createDepthFixture(respond) {
         if (scenario === 'depth-partial') makeRun([2023, 2027], true, false);
       }
       if (control.depthPhase) advance(control.depthPhase);
-      if (control.depthLayoutSourceVersion) { layout.advanceSource(1, Number(control.depthLayoutSourceVersion)); sourceVersionId = Number(control.depthLayoutSourceVersion); }
+      if (control.depthLayoutSourceVersion) { layout.advanceSource(isEspn() ? 121 : 1, Number(control.depthLayoutSourceVersion)); sourceVersionId = Number(control.depthLayoutSourceVersion); }
     },
     active() { return current?.status === 'running' ? { runId: current.runId, jobType: 'depth_charts', status: current.status, executionState: current.progress.executionState, canCancel: current.progress.canCancel } : null; },
     async handle(request, response, url, body, activeBoxRun) {
