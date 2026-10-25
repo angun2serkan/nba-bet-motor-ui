@@ -1,0 +1,51 @@
+export const paths = {
+  scrapeBoxScores: '/scrape/box-scores', scrapeDepthCharts: '/scrape/depth-charts',
+  reviews: '/list/reviews', boxScores: '/list/box-scores', depthCharts: '/list/depth-charts',
+  depthChartDetail: '/list/depth-charts/detail',
+};
+const common = { seasonEndYear: '', team: '', page: 1, pageSize: 25 };
+const definitions = {
+  [paths.scrapeBoxScores]: { runId: null },
+  [paths.scrapeDepthCharts]: { runId: null },
+  [paths.reviews]: { ...common, fromDate: '', toDate: '', status: '', reviewId: null },
+  [paths.boxScores]: { ...common, fromDate: '', toDate: '', dataStatus: '', reviewStatus: '', gameId: null, scopeNo: 0 },
+  [paths.depthCharts]: { ...common, state: '' },
+  [paths.depthChartDetail]: { ...common, state: '', teamSeasonId: null, versionId: null },
+};
+const statuses = { status: ['pending', 'draft', 'approved'], dataStatus: ['available', 'partial', 'missing'], reviewStatus: ['none', 'pending', 'draft', 'approved'], state: ['saved', 'missing', 'failed'] };
+function positive(value, fallback, max = Number.MAX_SAFE_INTEGER) {
+  const parsed = Number(value);
+  return /^\d+$/.test(String(value)) && Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= max ? parsed : fallback;
+}
+export function normalizeQuery(path, values = {}) {
+  const defaults = definitions[path] || definitions[paths.scrapeBoxScores];
+  return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
+    const value = values[key];
+    if (value == null || value === '') return [key, fallback];
+    if (key === 'page') return [key, positive(value, 1, 100000)];
+    if (key === 'pageSize') return [key, [25, 50, 100].includes(Number(value)) ? Number(value) : 25];
+    if (key === 'seasonEndYear') return [key, positive(value, '', 9999) >= 1947 ? String(Number(value)) : ''];
+    if (key === 'scopeNo') return [key, Number(value) === 0 ? 0 : positive(value, 0, 99)];
+    if (key.endsWith('Id')) return [key, positive(value, null)];
+    if (key === 'team') return [key, String(value).trim().slice(0, 100)];
+    if (key.endsWith('Date')) {
+      const parsed = new Date(`${value}T12:00:00Z`);
+      return [key, /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : ''];
+    }
+    return [key, statuses[key]?.includes(value) ? value : fallback];
+  }));
+}
+export function parseRoute(hash = '') {
+  const [requested, search = ''] = hash.replace(/^#/, '').split('?');
+  let path = Object.hasOwn(definitions, requested) ? requested : paths.scrapeBoxScores;
+  const values = Object.fromEntries(new URLSearchParams(search));
+  // Preserve old bookmarked detail links and their complete list return context.
+  if (path === paths.depthCharts && positive(values.teamSeasonId, null) != null) path = paths.depthChartDetail;
+  return { path, query: normalizeQuery(path, values) };
+}
+export function routeHref(path, values = {}) {
+  const validPath = Object.hasOwn(definitions, path) ? path : paths.scrapeBoxScores;
+  const query = normalizeQuery(validPath, values);
+  const search = new URLSearchParams(Object.entries(query).filter(([key, value]) => value !== definitions[validPath][key]));
+  return `#${validPath}${search.size ? `?${search}` : ''}`;
+}

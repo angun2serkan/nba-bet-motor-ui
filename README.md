@@ -20,11 +20,31 @@ npm run dev
 Adres: `http://127.0.0.1:5173`. Geliştirme sunucusu API isteklerini `http://localhost:5080` adresine yönlendirir. İlk seçim 2025–26 sezonu / 21 Ekim 2025; böylece tek günlük küçük bir test yapılabilir.
 
 - **Scrape’i başlat:** seçilen tarihlerdeki normal sezon maçlarını okur.
-- **Kayıtlı verileri getir:** scrape başlatmadan mevcut kayıtları gösterir.
+- **List / Box-Scores’u aç:** seçilen tarihlerdeki kayıtları liste sayfasında açar.
 - **Durdur:** aktif çalışma için iptal isteği gönderir.
 - **Göster** ve dönem düğmeleri: maç toplamı, Q1–Q4 ve uzatmalar arasında seçim yapar.
 
-Çalışma 1,5 saniye arayla sorgulanır. Bu sorgular kendi backend'imize gider; Basketball Reference'ın 20 istek/dakika sınırını backend uygular. Yeni kayıtlar geldikçe ve iş tamamlanınca maç listesi yenilenir. Sayfa yenilendiğinde aktif çalışma tekrar bulunur. Kaynakta bulunmayan değerler `—` olarak gösterilir; önceki başarılı veriler korunmuşsa ayrıca işaretlenir. DNP/DND/inactive durumları sayısal sıfır satırlarına çevrilmez.
+Çalışma 1,5 saniye arayla sorgulanır. Bu sorgular kendi backend'imize gider; Basketball Reference'ın 20 istek/dakika sınırını backend uygular. Scrape sayfasında çalışma sonuçları güncellenir; **Göster** ilgili List detayını açar. Sayfa yenilendiğinde aktif çalışma tekrar bulunur. Kaynakta bulunmayan değerler `—` olarak gösterilir; önceki başarılı veriler korunmuşsa ayrıca işaretlenir. DNP/DND/inactive durumları sayısal sıfır satırlarına çevrilmez.
+
+## Sayfalar ve listeleme
+
+Üst navbarın **Scrape** ve **List** başlıkları altındaki bağlantılar beş bağımsız sayfayı açar:
+
+| Menü | Sayfa | Bağlantı |
+| --- | --- | --- |
+| Scrape | Box-Scores | `#/scrape/box-scores` |
+| Scrape | Depth Charts | `#/scrape/depth-charts` |
+| List | Review | `#/list/reviews` |
+| List | Box-Scores | `#/list/box-scores` |
+| List | Depth Charts | `#/list/depth-charts` |
+
+Üç liste de veritabanında filtrelenip sayfalanır. Sayfa boyutu 25, 50 veya 100 olabilir. Uygulanan filtreler, sayfa ve seçili kayıt URL'de saklanır; doğrudan bağlantı, yenileme ve geri/ileri gezinme desteklenir. Örnek: `#/list/box-scores?seasonEndYear=2026&team=OKC&page=2`.
+
+Box-Scores'ta her satır bir normal sezon maçıdır. Sezon, takım adı/kodu, tarih aralığı, veri durumu ve inceleme durumu filtreleri bulunur. **Veri var** iki takımın kullanılan maç toplamı temel istatistiklerinin bulunduğunu, **Kısmi veri** tek takımın bulunduğunu belirtir. Skoru bulunan ama box-score'u olmayan takvim kayıtları **Veri yok** görünür. İnceleme bekleyen karantinadaki sayılar kullanılmaz; önceki onaylı verisi korunan maçın inceleme durumu ayrı görünür.
+
+Yalnız açık sayfanın sorguları ve çalışma takibi aktiftir; ortak aktif iş kontrolü navbar altında devam eder. Review'de kaydedilmemiş hücreler, kontrol işaretleri ve açıklamalar sayfalar arasında bellekte korunur. Bunlar otomatik olarak backend'e kaydedilmez. Sekmeyi kapatma/yenilemede tarayıcı uyarısı gösterilir; kalıcı saklamak için **Taslağı kaydet** kullanılmalıdır. Sunucuda sürüm değişmişse yerel düzenleme sessizce değiştirilmez; güncel sürümü yüklemek için açık seçim gerekir.
+
+Bu navbar/listeleme güncellemesi yeni migration gerektirmez; yeni API uçları için backend yeniden başlatılmalıdır.
 
 ## Bağlantı ayarları
 
@@ -59,7 +79,7 @@ Backend hatalı bir kaynak sayısını `null` kaydederse maç detayındaki ilgil
 
 ## Veri İnceleme
 
-Üstteki **Veri İnceleme** sayfası, line-score ile box-score uyuşmazlıklarını listeler. Sezon bitiş yılı, takım adı, tarih aralığı ve durumla filtreleyin; **İncele** ile kaydı açın. Güvenilir maç/çeyrek skorları düzenlenmez. Maç toplamı, çeyrek ve uzatma düğmelerinden ilgili döneme geçip takım ve oyuncu temel istatistiklerini düzenleyin. Her alanın altında orijinal kaynak değeri bulunur; değişen alanlar mavi, tutarsız alanlar sarıdır. Sayı alanı ilk sütundadır.
+**List → Review** sayfası, line-score ile box-score uyuşmazlıklarını listeler. Sezon, takım adı/kodu, tarih aralığı ve durumla filtreleyin; **İncele** ile kaydı açın. Güvenilir maç/çeyrek skorları düzenlenmez. Maç toplamı, çeyrek ve uzatma düğmelerinden ilgili döneme geçip takım ve oyuncu temel istatistiklerini düzenleyin. Her alanın altında orijinal kaynak değeri bulunur; değişen alanlar mavi, tutarsız alanlar sarıdır. Sayı alanı ilk sütundadır.
 
 - **Taslağı kaydet:** düzenlemeleri saklar, kullanılan istatistikleri değiştirmez.
 - **Düzeltmeleri onayla:** kontroller geçince gerekçe ve onaylayan adıyla verileri yayınlar. Kesin doğrulama backend’de yapılır.
@@ -80,7 +100,7 @@ Kutular taslakla birlikte saklanır. Kontrol ettiğiniz maddeyi etkileyen bir is
 
 ### Oyuncu adı ve takım görünürlüğü
 
-Veri İnceleme detayındaki **Oyuncu adı** alanı seçili dönemin oyuncu tablolarını yazdıkça filtreler; büyük/küçük harf ve Türkçe karakter farkları aramayı engellemez. Takım başlıkları açılıp kapatılabilir; kapalı takımın oyuncuları gizlenir. Arama ve takım görünürlüğü dönemler arasında ve taslak kaydedilirken korunur; başka bir inceleme açıldığında sıfırlanır. Filtrelenen/gizlenen oyuncuların düzenlemeleri ve kontrol işaretleri korunur; onay kontrolleri maçın tüm verilerini kapsar.
+Veri İnceleme detayındaki **Oyuncu adı** alanı seçili dönemin oyuncu tablolarını yazdıkça filtreler; büyük/küçük harf ve Türkçe karakter farkları aramayı engellemez. Takım başlıkları açılıp kapatılabilir; kapalı takımın oyuncuları gizlenir. Arama ve takım görünürlüğü dönemler arasında ve taslak kaydedilirken korunur; ilk kez başka bir inceleme açıldığında sıfırlanır; önceki incelemeye dönüldüğünde o kaydın ekran durumu geri gelir. Filtrelenen/gizlenen oyuncuların düzenlemeleri ve kontrol işaretleri korunur; onay kontrolleri maçın tüm verilerini kapsar.
 
 ### Takım top kayıpları
 
@@ -102,16 +122,16 @@ Veri İnceleme ekranındaki **Taslağı sıfırla** düğmesi, ekrandaki onaydan
 
 ## Depth Chart
 
-Üst menüdeki **Depth Chart** sayfası iki görünüm içerir:
+Depth chart işlemleri iki ayrı sayfaya ayrılmıştır:
 
-- **Kayıtlar:** sezon, takım adı/kodu ve veri durumuyla filtrelenen takım listesi; takım detayı, kaynak bağlantısı, çekim zamanları ve saklanan sürümler. Başarılı veri henüz yoksa takım yine listelenir. Tam katalog doğrulanmadıysa eldeki takım listesi eksiksiz lig kapsamı gibi gösterilmez.
-- **Veri çekimi:** box-score bulunan sezonlardan bir veya birkaçını seçip **Eksikleri çek** veya **Seçilen sezonları yeniden çek** ile başlatın. Backend her seçilen sezonun bütün NBA takımlarını keşfeder; takımın kendi box-score kaydının bulunması gerekmez. Normal çekim güncel parser ile kayıtlı chart’ları atlar; yeniden çekim kaynağı tekrar doğrular.
+- **List → Depth Charts:** sezon, takım adı/kodu ve veri durumuyla filtrelenen takım listesi; takım detayı, kaynak bağlantısı, çekim zamanları ve saklanan sürümler. Başarılı veri henüz yoksa takım yine listelenir. Tam katalog doğrulanmadıysa eldeki takım listesi eksiksiz lig kapsamı gibi gösterilmez.
+- **Scrape → Depth Charts:** box-score bulunan sezonlardan bir veya birkaçını seçip **Eksikleri çek** veya **Seçilen sezonları yeniden çek** ile başlatın. Backend her seçilen sezonun bütün NBA takımlarını keşfeder; takımın kendi box-score kaydının bulunması gerekmez. Normal çekim güncel parser ile kayıtlı chart’ları atlar; yeniden çekim kaynağı tekrar doğrular.
 
 Başlatma isteği `POST /api/depth-charts/runs` adresine örneğin `{ "seasonEndYears": [2023, 2024, 2025, 2026, 2027], "forceRefresh": false }` gönderir. UI sezonları coverage API’sinden alır; yıllar veya takım sayıları uygulamaya sabit yazılmaz. Takım keşfi sürerken kesin hedef sayısı bilinmeyebilir; boş sayı sıfır olarak gösterilmez. Keşif sonuçları ve chart hedefleri ayrı izlenir. Bir sezon keşfi başarısızken diğer hedeflerin bitmesi işin tamamen başarılı olduğu anlamına gelmez.
 
 Çalışma geçmişi ve takım sonuçları kalıcıdır. Başarısız sezon keşfi, tek chart hedefi veya uygun eksiklerin tamamı yeni bir çalışmada yeniden denenebilir. Sayfa yenilendiğinde aktif depth işi bulunur. Box-score ve depth chart çekimleri aynı aktif iş slotunu paylaşır; App `/api/scraping/active-run` ile türden bağımsız durumu izler. İptal veya sonucun veritabanına yazılmasını bekleme sırasında yeni iş açılmaz. Başka sekmede başlayan işlemle yarış olursa backend’in yapılandırılmış `409` yanıtı doğru çalışmaya yönlendirir.
 
-Chart bir **sezon özetidir**. PG, SG, SF, PF ve C içindeki sıra kaynağın sırasıdır; ilk beş veya günlük aktif kadro anlamı yüklenmez. Bir pozisyonun boş olması ve kaynakta doğrulanan tüm chart’ın boş olması desteklenir. MP kaynaktaki sayısal değerdir; saniyeye veya `dakika:saniye` biçimine dönüştürülmez. Eksik değer `—`, gerçek sıfır `0` olarak gösterilir; negatif WS korunur. Alan uyarılarında ham kaynak değeri görülebilir.
+Chart bir **sezon özetidir**. PG, SG, SF, PF ve C içindeki sıra kaynağın sırasıdır; ilk beş veya günlük aktif kadro anlamı yüklenmez. Bir pozisyonun boş olması ve kaynakta doğrulanan tüm chart’ın boş olması desteklenir. Detay ve geçmiş kaynak sürümleri oyuncu kartlarıyla gösterilir; MP/Pts/Reb/Ast/WS istatistikleri ekranda bulunmaz. Kaynak istatistikleri backend geçmişinde saklanır.
 
 Sürüm seçici sistemin sakladığı içerikleri açar. Çekim zamanı kadronun geçmişteki bir maç gününde geçerli olduğu tarih değildir. Son deneme başarısızsa önceki başarılı chart korunur ve son hata ayrıca görünür. Bu özellik için backend’de **AddDepthCharts** migration’ı ve güncel API gerekir; otomatik migration uygulanmaz. Backend README’deki migration adımlarını tamamladıktan sonra backend’i yeniden başlatın.
 
@@ -123,6 +143,7 @@ Gerçek kaynağa veya veritabanına erişmeden kontrol için `node tests/mock-ap
 
 | Senaryo | Kontrol |
 | --- | --- |
+| `listing` | 72 maç, üç sayfa, birleşik filtreler ve sürüm kontrollü Review taslağı |
 | `success` | Beş sezon, 2026–27 için bilinmeyen tam katalog, kayıt/sürüm filtresi |
 | `depth-hold` | Başlatılan iş keşif aşamasında bekler; diğer iş türü engellenir |
 | `depth-discovery` | İlk yüklemede aktif keşif işi bulunur |
@@ -133,3 +154,16 @@ Gerçek kaynağa veya veritabanına erişmeden kontrol için `node tests/mock-ap
 | `hold` | Aktif box-score işi depth başlatmayı engeller |
 
 `depth-hold` sırasında aynı endpoint’e `{ "depthPhase": "processing" }`, `{ "depthPhase": "finalization_pending" }` veya `{ "depthPhase": "finished" }` göndererek aşamaları ilerletin. `GET /__test` kaydedilen API isteklerini gösterir. Kaynak uyarısı, boş SF grubu, sıfır MP/Reb, eksik Pts ve negatif WS normal temsilî takım detayında da bulunur.
+
+
+## Depth chart düzenleme
+
+**List → Depth Charts → Göster**, `#/list/depth-charts/detail?teamSeasonId=...` adresindeki bağımsız takım detayını açar. Tablo sayfasında detay gösterilmez; **Listeye dön** filtreleri ve sayfalamayı korur. Eski `teamSeasonId` içeren liste bağlantıları yeni detay sayfasına yönlendirilir. Scrape sonuçlarındaki **Göster** de aynı detaya gider.
+
+PG/SG/SF/PF/C sütunlarındaki oyuncu kartlarını tutamaçlarından sürükleyerek pozisyon/sıra değiştirebilirsiniz. Klavye ve pozisyon/yukarı-aşağı kontrolleri de kullanılabilir. **Kopyala** ayrı UUID ile yeni kart oluşturur; aynı isim aynı pozisyonda da bulunabilir. **Sil** yalnız seçilen kartı taslaktan kaldırır. Bütün kartların silindiği boş bir düzen kaydedilebilir.
+
+Hareketler, kopyalama ve silme önce taslağı değiştirir. **Kaydet** backend'e yazar; **Değişiklikleri geri al** son kaydı yükler. **Kaynak düzenini yükle** güncel kaynağı taslağa getirir ve Kaydet ile kalıcı olur. Takım/sezon düzeni yeniden açıldığında geri gelir. Menüyle gezinirken kaydedilmemiş taslak bellekte korunur; sekme kapatma/yenilemede uyarı gösterilir. Kalıcı saklama için Kaydet kullanılmalıdır.
+
+Yeniden scrape manuel yerleşimi ezmez. Kaynak güncellenmişse açıklama görünür. Başka sekme veya kaynak güncellemesiyle sürüm çakışırsa taslak korunur; güncel kayıt yüklenip yerel değişiklikler kontrol edilmelidir. Geçmiş kaynak sürümleri salt okunur isim kartları olarak açılır.
+
+Bu özellik için backend'de **AddDepthChartLayouts** migration'ı ve güncel API gerekir. Ek npm bağımlılığı yoktur. Yerel mock API'de `{ "depthLayoutSourceVersion": 3 }` kontrolü, manuel düzen korunurken yeni kaynak senaryosunu üretir.

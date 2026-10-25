@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { date, scope } from '../format.js';
-import { buildEdits, confirmedReviewChecks, editKey, issueLabels, isApplicableReviewIssue, localIssues, reviewChecklist, reviewFields, reviewIssueKey, reviewLabels, planReviewRowUpdate } from '../reviews.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { date, scope, season as seasonLabel } from '../format.js';
+import { buildEdits, confirmedReviewChecks, editKey, issueLabels, localIssues, reviewChecklist, reviewFields, reviewIssueKey, reviewLabels, planReviewRowUpdate } from '../reviews.js';
+import { createReviewEditorState, isReviewDraftDirty, reconcileReviewEditor } from '../reviewDraftCache.js';
+import Pagination from './Pagination.jsx';
 
 const normalizePlayerName = value => String(value || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i').trim().replace(/\s+/g, ' ');
 
@@ -23,15 +25,19 @@ function IssueList({ issues, detail }) {
     {issue.expected != null && ` · Beklenen: ${issue.expected} · Mevcut: ${issue.actual ?? '—'}`}
   </li>)}</ul>;
 }
-export default function DataReviews({ api, initialId, onChanged }) {
-  const [filters, setFilters] = useState({ seasonEndYear: '', team: '', fromDate: '', toDate: '', status: '', page: 1 });
-  const [query, setQuery] = useState(filters);
+export default function DataReviews({ api, connected, query, onQueryChange, onNavigate, draftCache, onChanged }) {
+  const listQuery = useMemo(() => ({ seasonEndYear: query.seasonEndYear, team: query.team,
+    fromDate: query.fromDate, toDate: query.toDate, status: query.status, page: query.page, pageSize: query.pageSize }),
+  [query.seasonEndYear, query.team, query.fromDate, query.toDate, query.status, query.page, query.pageSize]);
+  const [filters, setFilters] = useState(listQuery);
   const [page, setPage] = useState(null);
-  const [id, setId] = useState(initialId || null);
+  const id = query.reviewId;
   const [detail, setDetail] = useState(null);
   const [working, setWorking] = useState(null);
   const [checks, setChecks] = useState([]);
   const [resetConfirm, setResetConfirm] = useState(false);
+  const [reloadConfirm, setReloadConfirm] = useState(false);
+  const [serverUpdate, setServerUpdate] = useState(null);
   const [reason, setReason] = useState('');
   const [reviewer, setReviewer] = useState('');
   const [scopeNo, setScopeNo] = useState(0);
@@ -40,24 +46,80 @@ export default function DataReviews({ api, initialId, onChanged }) {
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [listLoading, setListLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [listError, setListError] = useState('');
-  useEffect(() => { setId(initialId || null); }, [initialId]);
+  const [options, setOptions] = useState({ seasons: [], teams: [] });
+  const [optionsError, setOptionsError] = useState('');
+  const localCache = useRef(new Map());
+  const cache = draftCache || localCache.current;
+  const snapshot = useRef(null);
+  const detailHeading = useRef(null);
+  const focusedReview = useRef(null);
+  const activeId = useRef(id);
+  const latestQuery = useRef(query);
+  latestQuery.current = query;
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  activeId.current = id;
+  snapshot.current = detail && working ? { version: detail.summary.version, detail, working, checks, reason, reviewer,
+    scopeNo, playerName, expandedTeams, serverUpdate } : null;
+  function persist(editor) {
+    if (editor?.detail) cache.set(editor.detail.summary.reviewId, { ...editor, dirty: isReviewDraftDirty(editor) });
+  }
+  // Cache belongs to App and remains available when this page is unmounted.
+  useEffect(() => { persist(snapshot.current); }, [detail, working, checks, reason, reviewer, scopeNo, playerName, expandedTeams, serverUpdate, cache]);
   useEffect(() => {
-    const c = new AbortController();setListError('');
-    api.reviews(query, c.signal).then(setPage).catch(e => { if (e.name !== 'AbortError') setListError(e.message); });
+    if (!id) { focusedReview.current = null; return; }
+    if (detail?.summary.reviewId !== id || focusedReview.current === id) return;
+    detailHeading.current?.focus({ preventScroll: true });
+    detailHeading.current?.scrollIntoView({ block: 'start' });
+    focusedReview.current = id;
+  }, [id, detail]);
+  useEffect(() => () => { persist(snapshot.current); }, [cache]);
+  useEffect(() => { setFilters(listQuery); }, [listQuery]);
+  useEffect(() => {
+    if (!connected) { setListLoading(false); return; }
+    const c = new AbortController();setListError('');setListLoading(true);
+    api.reviews(listQuery, c.signal).then(value => {
+      if (c.signal.aborted) return;
+      const last = Math.max(1, Math.ceil(value.total / value.pageSize));
+      if (listQuery.page > last) { onQueryChange({ ...latestQuery.current, page: last }); return; }
+      setPage(value);
+    }).catch(e => { if (!c.signal.aborted) setListError(e.message); }).finally(() => { if (!c.signal.aborted) setListLoading(false); });
     return () => c.abort();
-  }, [api, query, revision]);
-  function accept(value) { setResetConfirm(false);setDetail({ ...value, issues: value.issues.filter(isApplicableReviewIssue) });setWorking(value.draft);setReason(value.reason);setReviewer(value.reviewer);setChecks(confirmedReviewChecks(value.checklist || [])); }
+  }, [api, connected, listQuery, revision]);
   useEffect(() => {
-    setDetail(null);setWorking(null);setChecks([]);setResetConfirm(false);setError('');setMessage('');setScopeNo(0);setPlayerName('');setExpandedTeams({});
+    if (!connected) return;
+    const c = new AbortController();setOptionsError('');
+    api.reviewFilterOptions({ seasonEndYear: filters.seasonEndYear }, c.signal).then(value => { if (!c.signal.aborted) setOptions(value); })
+      .catch(e => { if (!c.signal.aborted) setOptionsError(e.message); });
+    return () => c.abort();
+  }, [api, connected, filters.seasonEndYear, revision]);
+  function restore(editor) {
+    setResetConfirm(false);setReloadConfirm(false);setDetail(editor.detail);setWorking(editor.working);
+    setChecks(editor.checks);setReason(editor.reason);setReviewer(editor.reviewer);setScopeNo(editor.scopeNo);
+    setPlayerName(editor.playerName);setExpandedTeams(editor.expandedTeams);setServerUpdate(editor.serverUpdate || null);
+  }
+  useEffect(() => {
+    persist(snapshot.current);
+    setDetail(null);setWorking(null);setChecks([]);setResetConfirm(false);setReloadConfirm(false);setServerUpdate(null);
+    setError('');setMessage('');setScopeNo(0);setPlayerName('');setExpandedTeams({});setLoading(false);
     if (!id) return;
+    const saved = cache.get(id);
+    if (saved) restore(saved);
+    if (!connected) return;
     const c = new AbortController();setLoading(true);
-    api.review(id, c.signal).then(accept).catch(e => { if (e.name !== 'AbortError') setError(e.message); })
+    api.review(id, c.signal).then(value => {
+      if (c.signal.aborted) return;
+      const current = snapshot.current?.detail.summary.reviewId === id ? snapshot.current : cache.get(id);
+      const resolved = reconcileReviewEditor(current, value);
+      restore(resolved.editor);setServerUpdate(resolved.stale);
+    }).catch(e => { if (!c.signal.aborted) setError(e.message); })
       .finally(() => { if (!c.signal.aborted) setLoading(false); });
     return () => c.abort();
-  }, [api, id]);
+  }, [api, connected, id, cache]);
   const periodPlayers = useMemo(() => working?.playerBoxScores.filter(row => row.scopeNo === scopeNo) || [], [working, scopeNo]);
   const filteredPlayers = useMemo(() => {
     const name = normalizePlayerName(playerName);
@@ -70,19 +132,31 @@ export default function DataReviews({ api, initialId, onChanged }) {
   const extraIssues = issues.filter(issue => !checklistKeys.has(reviewIssueKey(issue)));
   const checkedCount = checklist.filter(item => item.checked).length;
   const changedKeys = new Set(edits.map(editKey));
-  const editable = detail?.summary.isCurrent && ['pending', 'draft'].includes(detail.summary.status);
+  const editable = connected && !serverUpdate && !loading && detail?.summary.isCurrent && ['pending', 'draft'].includes(detail.summary.status);
   const canReset = editable && (detail.summary.status === 'draft' || edits.length > 0 || checks.length > 0 || reason.trim() || reviewer.trim());
+  const dirty = isReviewDraftDirty(snapshot.current);
   async function action(kind) {
+    const requestedId = id;
     setBusy(true);setError('');setMessage('');
     try {
       const request = { version: detail.summary.version, edits, reason, reviewer, checks: confirmedReviewChecks(checklist) };
       const result = kind === 'draft' ? await api.saveReview(id, request) : kind === 'approve' ? await api.approveReview(id, request)
         : kind === 'reset' ? await api.resetReview(id, detail.summary.version)
         : kind === 'reload' ? await api.review(id) : await api.reopenReview(id, detail.summary.version);
-      accept(result);if (result.summary.reviewId !== id) setId(result.summary.reviewId);
-      setRevision(x => x + 1);onChanged();
+      const editor = createReviewEditorState(result, snapshot.current?.detail.summary.reviewId === requestedId ? snapshot.current : cache.get(requestedId));
+      cache.set(result.summary.reviewId, { ...editor, dirty: false });
+      if (!mounted.current || activeId.current !== requestedId) return;
+      restore(editor);if (result.summary.reviewId !== id) onQueryChange({ ...query, reviewId: result.summary.reviewId });
+      setRevision(x => x + 1);onChanged?.();
       setMessage(kind === 'approve' ? 'Düzeltmeler onaylandı ve istatistiklere aktarıldı.' : kind === 'draft' ? 'Taslak kaydedildi. İstatistikler değişmedi.' : kind === 'reset' ? 'Taslak sıfırlandı. Orijinal kaynak değerlerine dönüldü; kontrol işaretleri ve açıklamalar temizlendi.' : 'Güncel kayıt açıldı.');
-    } catch (e) { setError(e.message); } finally { setBusy(false); }
+    } catch (e) {
+      if (!mounted.current || activeId.current !== requestedId) return;
+      setError(e.message);
+      if (e.status === 409) {
+        try { const latest = await api.review(requestedId); if (mounted.current && activeId.current === requestedId) setServerUpdate(latest); }
+        catch { /* Keep the editable snapshot and original conflict message. */ }
+      }
+    } finally { if (mounted.current) setBusy(false); }
   }
   function changeCell(row, field, text) {
     try {
@@ -112,28 +186,42 @@ export default function DataReviews({ api, initialId, onChanged }) {
       </tbody></table></div>;
   }
   return <section className="panel" aria-labelledby="reviews-title">
-    <div className="section-heading"><div><h2 id="reviews-title">Veri İnceleme</h2><p className="muted small">Line-score esas alınır. Düzeltmeler onaylanana kadar taslakta kalır.</p></div>
-      <button className="text-button" disabled={busy} onClick={() => setRevision(x => x + 1)}>Listeyi yenile</button></div>
-    <form className="review-filters" onSubmit={e => { e.preventDefault();setQuery({ ...filters, page: 1 }); }}>
-      <label>Sezon bitiş yılı<input type="number" min="1947" max="9999" placeholder="Tümü" value={filters.seasonEndYear} onChange={e => setFilters({ ...filters, seasonEndYear: e.target.value })} /></label>
-      <label>Takım<input value={filters.team} placeholder="Takım adı" onChange={e => setFilters({ ...filters, team: e.target.value })} /></label>
+    <div className="section-heading"><div><h2 id="reviews-title">Review · Veri İnceleme</h2><p className="muted small">Line-score esas alınır. Düzeltmeler onaylanana kadar taslakta kalır.</p></div>
+      <button className="text-button" disabled={busy || !connected} onClick={() => setRevision(x => x + 1)}>Listeyi yenile</button></div>
+    <form className="review-filters" onSubmit={e => { e.preventDefault();setPage(null);onQueryChange({ ...query, ...filters, page: 1, pageSize: query.pageSize, reviewId: null }); }}>
+      <label>Sezon<select value={filters.seasonEndYear} onChange={e => setFilters({ ...filters, seasonEndYear: e.target.value })}><option value="">Tümü</option>
+        {filters.seasonEndYear && !options.seasons.some(item => item.seasonEndYear === Number(filters.seasonEndYear)) && <option value={filters.seasonEndYear}>{seasonLabel(filters.seasonEndYear)}</option>}
+        {options.seasons.map(item => <option key={item.seasonEndYear} value={item.seasonEndYear}>{item.label}</option>)}</select></label>
+      <label>Takım<input value={filters.team} maxLength="100" list="review-team-options" placeholder="Takım adı veya kodu" onChange={e => setFilters({ ...filters, team: e.target.value })} /></label>
+      <datalist id="review-team-options">{[...new Map(options.teams.map(team => [team.brefCode, team])).values()].map(team => <option key={team.brefCode} value={team.brefCode}>{team.name}</option>)}</datalist>
       <label>Başlangıç<input type="date" value={filters.fromDate} onChange={e => setFilters({ ...filters, fromDate: e.target.value })} /></label>
       <label>Bitiş<input type="date" value={filters.toDate} onChange={e => setFilters({ ...filters, toDate: e.target.value })} /></label>
       <label>Durum<select value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })}><option value="">Tümü</option>{['pending', 'draft', 'approved'].map(s => <option key={s} value={s}>{reviewLabels[s]}</option>)}</select></label>
-      <button className="secondary-button" disabled={busy}>Filtrele</button>
+      <button className="secondary-button" disabled={busy || !connected}>Filtrele</button>
+      <button type="button" className="text-button" disabled={busy} onClick={() => {
+        setPage(null);onQueryChange({ seasonEndYear: '', team: '', fromDate: '', toDate: '', status: '', page: 1, pageSize: query.pageSize, reviewId: null });
+      }}>Filtreleri temizle</button>
     </form>
+    {optionsError && <p className="notice warning" role="alert">Filtre seçenekleri yüklenemedi: {optionsError}</p>}
     {listError && <p className="notice danger" role="alert">{listError}</p>}
+    {listLoading && <p role="status">İnceleme listesi yükleniyor…</p>}
     {page && <><div className="table-scroll"><table className="games-table"><thead><tr><th>Tarih</th><th>Maç</th><th>Skor</th><th>Durum</th><th></th></tr></thead><tbody>
       {page.items.map(item => <tr key={item.reviewId} className={id === item.reviewId ? 'selected-row' : ''}><td>{date(item.gameDate)}</td><td>{item.awayTeam} – {item.homeTeam}</td><td>{item.awayScore} – {item.homeScore}</td><td>{reviewLabels[item.status]}</td>
-        <td><button className="small-button" disabled={busy} onClick={() => setId(item.reviewId)}>İncele</button></td></tr>)}
+        <td><button className="small-button" disabled={busy} onClick={() => onQueryChange({ ...query, reviewId: item.reviewId })}>İncele</button></td></tr>)}
     </tbody></table></div>{page.items.length === 0 && <p className="empty">Bu filtrelerde inceleme kaydı yok. Önceki hatalı maçlar yeniden çekildiğinde burada listelenir.</p>}
-      <div className="pagination"><button disabled={busy || query.page <= 1} className="secondary-button" onClick={() => setQuery({ ...query, page: query.page - 1 })}>Önceki</button><span>{page.total} kayıt · Sayfa {query.page}</span>
-        <button disabled={busy || query.page * page.pageSize >= page.total} className="secondary-button" onClick={() => setQuery({ ...query, page: query.page + 1 })}>Sonraki</button></div></>}
+      <Pagination data={page} loading={busy || listLoading || !connected}
+        onPage={value => onQueryChange({ ...query, page: value })}
+        onPageSize={value => onQueryChange({ ...query, page: 1, pageSize: value })} /></>}
     {loading && <p role="status">İnceleme yükleniyor…</p>}
     {error && <p className="notice danger" role="alert">{error}</p>}
     {message && <p className="notice" role="status">{message}</p>}
+    {serverUpdate && <div className="notice warning" role="alert"><strong>Sunucudaki inceleme değişti.</strong>
+      <p>Ekrandaki kaydedilmemiş düzenlemeler v{detail?.summary.version} sürümüne ait; sunucuda v{serverUpdate.summary.version} · {reviewLabels[serverUpdate.summary.status] || serverUpdate.summary.status} var. Yerel düzenlemeler korunuyor. Güncel sürüm yüklenene kadar kaydetme ve onay kapalıdır.</p>
+      <button className="secondary-button" disabled={busy || !connected} onClick={() => setReloadConfirm(true)}>Sunucudaki sürümü yükle</button></div>}
+    {dirty && <p className="notice small" role="status">Kaydedilmemiş düzenlemeler bu açık uygulamada korunuyor. Sekmeyi kapatmak veya sayfayı yeniden yüklemek bunları kaybettirebilir.</p>}
     {detail && working && <div className="review-detail">
-      <div className="section-heading"><h3>{detail.summary.awayTeam} – {detail.summary.homeTeam} · {date(detail.summary.gameDate)}</h3><span className="badge neutral">{reviewLabels[detail.summary.status]} · v{detail.summary.version}</span></div>
+      <div className="section-heading"><h3 ref={detailHeading} tabIndex={-1}>{detail.summary.awayTeam} – {detail.summary.homeTeam} · {date(detail.summary.gameDate)}</h3><span className="badge neutral">{reviewLabels[detail.summary.status]} · v{detail.summary.version}</span>
+        {onNavigate && <button className="text-button" onClick={() => onNavigate('/list/box-scores', { gameId: detail.summary.gameId })}>Box-score’u aç</button>}</div>
       <p className="muted small">Kaynak snapshot #{detail.sourceSnapshotId} · <a href={detail.source.game.sourceUrl} target="_blank" rel="noreferrer">Kaynak sayfa</a></p>
       <details><summary>İlk tespit edilen sorunlar · {detail.issues.length}</summary><IssueList issues={detail.issues} detail={detail} /></details>
       <h4>Güvenilir çeyrek skorları</h4><div className="table-scroll"><table className="line-table"><thead><tr><th>Takım</th>{working.gameScopes.filter(x => x.scopeNo > 0).map(x => <th key={x.scopeNo}>{scope(x.scopeNo)}</th>)}<th>Maç</th></tr></thead><tbody>
@@ -191,10 +279,13 @@ export default function DataReviews({ api, initialId, onChanged }) {
       <p className="muted small">{edits.length} alan değişikliği. Temel veriler değişirse eski gelişmiş istatistikler ve Game Score kullanılmayacak; yeterli veriyle hesaplanan yüzdeler view'larda güncellenir.</p>
       <label className="review-reason">Düzeltme gerekçesi<textarea maxLength="2000" value={reason} disabled={!editable || busy} onChange={e => setReason(e.target.value)} /></label>
       <label className="review-author">Onaylayan adı<input maxLength="200" value={reviewer} disabled={!editable || busy} onChange={e => setReviewer(e.target.value)} /></label>
-      <div className="review-actions"><button className="secondary-button" disabled={busy} onClick={() => action('reload')}>Kaydı yenile</button>
+      <div className="review-actions"><button className="secondary-button" disabled={busy || !connected} onClick={() => dirty ? setReloadConfirm(true) : action('reload')}>Kaydı yenile</button>
         {editable && <><button className="secondary-button" disabled={busy} onClick={() => action('draft')}>Taslağı kaydet</button><button className="secondary-button" disabled={busy || !canReset} onClick={() => setResetConfirm(true)}>Taslağı sıfırla</button><button className="primary-button" disabled={busy || issues.length > 0 || checkedCount !== checklist.length || !reason.trim() || !reviewer.trim()} onClick={() => action('approve')}>{busy ? 'Kaydediliyor…' : 'Düzeltmeleri onayla'}</button></>}
-        {detail.summary.isCurrent && detail.summary.status === 'approved' && <button className="secondary-button" disabled={busy} onClick={() => action('reopen')}>Yeni düzeltme taslağı aç</button>}
+        {detail.summary.isCurrent && detail.summary.status === 'approved' && <button className="secondary-button" disabled={busy || !connected || !!serverUpdate || loading} onClick={() => action('reopen')}>Yeni düzeltme taslağı aç</button>}
       </div>
+      {reloadConfirm && <div className="notice warning" role="region" aria-label="Yerel taslağı bırakma onayı"><p>Kaydedilmemiş yerel düzenlemeler bırakılacak ve sunucuda saklanan sürüm yüklenecek.</p>
+        <div className="review-actions"><button className="secondary-button" disabled={busy} onClick={() => setReloadConfirm(false)}>Vazgeç</button>
+          <button className="primary-button" disabled={busy || !connected} onClick={() => action('reload')}>Yerel değişiklikleri bırak ve yükle</button></div></div>}
       {resetConfirm && editable && <div className="notice warning" role="region" aria-label="Taslağı sıfırlama onayı">
         <p>Kaydedilmiş taslak ve ekrandaki kaydedilmemiş düzenlemeler sıfırlanacak. Oyuncu ve takım değerleri orijinal kaynağa dönecek; kontrol işaretleri, gerekçe ve onaylayan adı temizlenecek. Önceki onaylı veriler ve onay geçmişi korunacak.</p>
         <div className="review-actions"><button className="secondary-button" disabled={busy} onClick={() => setResetConfirm(false)}>Vazgeç</button>

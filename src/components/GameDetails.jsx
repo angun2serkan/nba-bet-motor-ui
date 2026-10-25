@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { date, integer, madeAttempted, minutes, number, participation, percent, ratio, scope } from '../format.js';
 
 import { cellWarnings, warningText } from '../statWarnings.js';
@@ -67,12 +68,20 @@ function PlayerTable({ detail, team, advanced = false }) {
 }
 
 export default function GameDetails({ game, detail, scopes, scopeNo, onScope, loading, error, onOpenReview }) {
+  const heading = useRef(null);
+  const scrolledGame = useRef(null);
+  useEffect(() => {
+    if ((!detail && !error) || scrolledGame.current === game.gameId) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'start' });
+    scrolledGame.current = game.gameId;
+  }, [game.gameId, detail, error]);
   const teams = detail ? [...detail.teams].sort((left, right) => left.side === 'away' ? -1 : right.side === 'away' ? 1 : 0) : [];
   const missing = detail?.coverage.filter(row => row.state !== 'available') || [];
   const basicMissing = missing.some(row => row.dataset === 'team_basic' || row.dataset === 'player_basic');
   const periods = detail?.scopes.filter(item => item.scopeNo > 0) || [];
   return <section className="panel game-detail" aria-labelledby="game-title">
-    <div className="section-heading"><div><p className="eyebrow">MAÇ DETAYI</p><h2 id="game-title">{game.awayTeam} <span className="score">{game.awayScore ?? '—'} – {game.homeScore ?? '—'}</span> {game.homeTeam}</h2>
+    <div className="section-heading"><div><p className="eyebrow">MAÇ DETAYI</p><h2 id="game-title" ref={heading} tabIndex={-1}>{game.awayTeam || 'Deplasman'} <span className="score">{game.awayScore ?? '—'} – {game.homeScore ?? '—'}</span> {game.homeTeam || 'Ev sahibi'}</h2>
       <p className="muted small">{date(game.gameDate)}{game.overtimeCount ? ` · ${game.overtimeCount} uzatma` : ''}{detail?.game.attendance != null ? ` · ${integer(detail.game.attendance)} seyirci` : ''}</p></div></div>
     <div className="scope-buttons" aria-label="Maç dönemi seçimi">{(scopes.length ? scopes : [{ scopeNo: 0 }]).map(item =>
       <button key={item.scopeNo} className={scopeNo === item.scopeNo ? 'scope-button active' : 'scope-button'} aria-pressed={scopeNo === item.scopeNo} onClick={() => onScope(item.scopeNo)}>{scope(item.scopeNo)}</button>)}</div>

@@ -30,13 +30,16 @@ export function createApi(baseUrl = '') {
         503: 'Backend veya veritabanı henüz hazır değil. Biraz sonra tekrar deneyin.',
       };
       const validation = Object.values(data?.errors || {}).flat().join(' ');
-      const reviewError = ['Review changed', 'Invalid correction'].includes(data?.title) ? data.detail : '';
+      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout'].includes(data?.title) ? data.detail : '';
       throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status, data);
     }
     if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
     return data;
   }
   return {
+    boxScores: (filters, signal) => request(`/api/box-scores?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    boxScoreFilterOptions: (filters = {}, signal) => request(`/api/box-scores/filter-options?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    reviewFilterOptions: (filters = {}, signal) => request(`/api/data-reviews/filter-options?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     async health(signal) {
       try {
         const response = await fetch(`${base}/health/database`, { signal });
@@ -59,6 +62,15 @@ export function createApi(baseUrl = '') {
     depthChart: (id, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}`, { signal }),
     depthVersions: (id, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/versions`, { signal }),
     depthVersion: (id, versionId, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}`, { signal }),
+    depthLayout: (id, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/layout`, { signal }),
+    saveDepthLayout: (id, body) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/layout`, { method: 'PUT', body: {
+      expectedRevisionId: body.expectedRevisionId, expectedSourceVersionId: body.expectedSourceVersionId,
+      baseSourceVersionId: body.baseSourceVersionId,
+      placements: body.placements.map(({ cardId, playerId, positionCode, order }) => ({ cardId, playerId, positionCode, order })),
+    } }),
+    resetDepthLayout: (id, body) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/layout/reset`, { method: 'POST', body: {
+      expectedRevisionId: body.expectedRevisionId, expectedSourceVersionId: body.expectedSourceVersionId,
+    } }),
     depthRuns: signal => request('/api/depth-charts/runs?limit=25', { signal }),
     depthRun: (id, signal) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}`, { signal }),
     startDepth: body => request('/api/depth-charts/runs', { method: 'POST', body }),

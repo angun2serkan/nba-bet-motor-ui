@@ -30,7 +30,7 @@ export default function ScrapeForm({ selection, onChange, onSubmit, onBrowse, ac
         </fieldset>
         <div className="form-actions">
           <button className="primary-button" type="submit" disabled={blocked || !connected}>{starting ? 'Başlatılıyor…' : active ? 'Scrape devam ediyor' : 'Scrape’i başlat'}</button>
-          <button className="secondary-button" type="button" onClick={onBrowse} disabled={!connected || loading}>Kayıtlı verileri getir</button>
+          <button className="secondary-button" type="button" onClick={onBrowse} disabled={!connected || loading}>List / Box-Scores’u aç</button>
         </div>
         <p className="form-help">Tarihler kaynak maç takvimine göre. Kaynak istekleri dakikada 20 ile sınırlı.</p>
       </form>

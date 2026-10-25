@@ -12,6 +12,10 @@ export const depthTone = status => ['succeeded', 'unchanged', 'already_saved', '
   : ['failed', 'source_unavailable'].includes(status) ? 'danger' : ['interrupted', 'partial', 'cancelled'].includes(status) ? 'warning' : 'neutral';
 export const canRetryDepthTarget = row => ['failed', 'interrupted', 'cancelled', 'pending', 'source_unavailable'].includes(row.status);
 export const canRetryDiscovery = row => ['failed', 'interrupted', 'cancelled', 'pending'].includes(row.discoveryStatus);
+export const depthListQuery = query => ({
+  seasonEndYear: query.seasonEndYear ?? '', team: query.team ?? '', state: query.state ?? '',
+  page: query.page ?? 1, pageSize: query.pageSize ?? 25,
+});
 export const timestamp = value => value ? new Intl.DateTimeFormat('tr-TR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Europe/Istanbul' }).format(new Date(value)) : '—';
 
 export function depthChartRequest(years, forceRefresh = false) {

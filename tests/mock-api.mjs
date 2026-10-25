@@ -1,6 +1,9 @@
 // Synthetic browser-QA fixture. Only used when API_TARGET explicitly points to this server.
 import http from 'node:http';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createDepthFixture } from './mock-depth.mjs';
+import { localIssues, reviewFields } from '../src/reviews.js';
 let scenario = 'success';
 let available = false;
 let nextId = 1;
@@ -42,17 +45,206 @@ function game(scopeNo) {
       state: scopeNo > 0 && dataset.includes('advanced') || missing && team.teamSeasonId === 1 && dataset.includes('basic') ? 'unavailable' : 'available', sourceSnapshotId: 4 }))) };
 }
 const gameList = [{ gameId: 1, brefGameId: '202510210OKC', gameDate: '2025-10-21', awayTeam: teams[0].name, homeTeam: teams[1].name, awayScore: 124, homeScore: 125, overtimeCount: 2, status: 'final' }];
+
+// Pure route fixture: importing this module for tests never opens a listening socket.
+export function createListingFixture() {
+  const clubs = [{ id: 1, name: 'Houston Rockets', code: 'HOU' }, { id: 2, name: 'Oklahoma City Thunder', code: 'OKC' },
+    { id: 3, name: 'Boston Celtics', code: 'BOS' }, { id: 4, name: 'Los Angeles Lakers', code: 'LAL' },
+    { id: 5, name: 'New York Knicks', code: 'NYK' }, { id: 6, name: '100% Percent Club', code: 'PCT' }];
+  const allRows = Array.from({ length: 72 }, (_, index) => {
+    const seasonEndYear = index < 48 ? 2026 : 2027;
+    const away = clubs[index % clubs.length], home = clubs[(index + 1) % clubs.length];
+    return { gameId: index + 1, brefGameId: index === 0 ? '202510210OKC' : `listing-${index + 1}`,
+      seasonEndYear, gameDate: index === 0 ? '2025-10-21' : `${seasonEndYear - 1}-11-${String(index % 28 + 1).padStart(2, '0')}`,
+      status: 'final', awayTeamSeasonId: away.id + (seasonEndYear === 2027 ? 10 : 0), awayTeam: away.name, awayBrefCode: away.code,
+      homeTeamSeasonId: home.id + (seasonEndYear === 2027 ? 10 : 0), homeTeam: home.name, homeBrefCode: home.code,
+      awayScore: index === 0 ? 100 : 100 + index % 20, homeScore: index === 0 ? 104 : 101 + index % 20,
+      overtimeCount: 0, dataStatus: ['available', 'available', 'partial', 'missing'][index % 4], reviewId: null, reviewStatus: null };
+  });
+  const source = {
+    game: { gameId: 1, seasonId: 1, brefGameId: '202510210OKC', gameDate: '2025-10-21', status: 'final',
+      gameType: 'regular_season', countsTowardRegularSeason: true, overtimeCount: 0,
+      sourceUrl: 'https://www.basketball-reference.com/boxscores/202510210OKC.html' },
+    sourceSnapshotId: 3,
+    gameTeams: [{ gameId: 1, seasonId: 1, teamSeasonId: 1, side: 'away', reportedScore: 100 },
+      { gameId: 1, seasonId: 1, teamSeasonId: 2, side: 'home', reportedScore: 104 }],
+    gameScopes: [0, 1, 2, 3, 4].map(scopeNo => ({ gameId: 1, scopeNo, label: scopeNo === 0 ? 'GAME' : `Q${scopeNo}` })),
+    gamePlayers: [{ gameId: 1, teamSeasonId: 1, playerId: 1, participationStatus: 'played', isStarter: true },
+      { gameId: 1, teamSeasonId: 2, playerId: 3, participationStatus: 'played', isStarter: true }],
+    teamBoxScores: [], playerBoxScores: [], lineScores: [], teamAdvanced: [], playerAdvanced: [], warnings: [], coverage: [],
+  };
+  for (const teamSeasonId of [1, 2]) for (const scopeNo of [0, 1, 2, 3, 4]) {
+    const multiplier = scopeNo === 0 ? 4 : 1;
+    const row = { gameId: 1, teamSeasonId, scopeNo, secondsPlayed: 720 * multiplier,
+      fgm: 10 * multiplier, fga: 20 * multiplier, fg3m: 0, fg3a: 5 * multiplier,
+      ftm: (teamSeasonId === 1 ? 5 : 6) * multiplier, fta: 6 * multiplier,
+      orb: 2 * multiplier, drb: 5 * multiplier, trb: 7 * multiplier, ast: 6 * multiplier,
+      stl: multiplier, blk: multiplier, tov: 3 * multiplier, pf: 5 * multiplier,
+      pts: (teamSeasonId === 1 ? 25 : 26) * multiplier, sourceSnapshotId: 3 };
+    source.teamBoxScores.push(row);
+    source.playerBoxScores.push({ ...row, playerId: teamSeasonId === 1 ? 1 : 3 });
+    if (scopeNo) source.lineScores.push({ gameId: 1, teamSeasonId, scopeNo, pts: row.pts, sourceSnapshotId: 3 });
+  }
+  let review;
+  function reset() {
+    review = { summary: { reviewId: 1, gameId: 1, brefGameId: source.game.brefGameId, gameDate: source.game.gameDate,
+      awayTeam: clubs[0].name, homeTeam: clubs[1].name, awayScore: 100, homeScore: 104,
+      status: 'pending', version: 1, isCurrent: true }, sourceSnapshotId: 3,
+      source: structuredClone(source), draft: structuredClone(source), edits: [], issues: [], remainingIssues: [],
+      teamNames: { 1: clubs[0].name, 2: clubs[1].name }, playerNames: { 1: 'Deneme Oyuncusu A', 3: 'Deneme Oyuncusu C' },
+      reason: '', reviewer: '', history: [], checklist: [] };
+  }
+  reset();
+  const ok = body => ({ status: 200, body });
+  const problem = (status, title, detail) => ({ status, body: { title, detail } });
+  const yearOf = row => Number(row.seasonEndYear ?? String(row.gameDate).slice(0, 4)) + (row.seasonEndYear ? 0 : 1);
+  function queryValues(url) {
+    const value = name => url.searchParams.get(name) || null;
+    const page = Number(value('page') ?? 1), pageSize = Number(value('pageSize') ?? 25);
+    const year = value('seasonEndYear') === null ? null : Number(value('seasonEndYear'));
+    if (!Number.isInteger(page) || page < 1 || page > 1000000 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100
+      || year !== null && (!Number.isInteger(year) || year < 1947 || year > 9999)
+      || value('fromDate') && value('toDate') && value('fromDate') > value('toDate') || (value('team')?.length ?? 0) > 100)
+      return null;
+    return { page, pageSize, year, team: (value('team') || '').trim().toLowerCase(),
+      fromDate: value('fromDate'), toDate: value('toDate'), status: value('status'),
+      dataStatus: value('dataStatus'), reviewStatus: value('reviewStatus') };
+  }
+  function matches(row, query) {
+    return (query.year === null || yearOf(row) === query.year)
+      && (!query.fromDate || row.gameDate >= query.fromDate) && (!query.toDate || row.gameDate <= query.toDate)
+      && (!query.team || [row.awayTeam, row.homeTeam, row.awayBrefCode, row.homeBrefCode]
+        .some(value => String(value || '').toLowerCase().includes(query.team)));
+  }
+  const paged = (rows, query) => ok({ items: structuredClone(rows.slice((query.page - 1) * query.pageSize, query.page * query.pageSize)),
+    total: rows.length, page: query.page, pageSize: query.pageSize });
+  function rowsFor(context) {
+    if (context.scenario === 'listing') return allRows.map((row, index) => index === 0
+      ? { ...row, reviewId: 1, reviewStatus: review.summary.status, dataStatus: review.summary.status === 'approved' ? 'available' : 'missing' } : row);
+    return context.available ? [{ ...allRows[0], ...gameList[0], seasonEndYear: 2026, dataStatus: 'available' }] : [];
+  }
+  function optionsFor(rows, query) {
+    const years = [...new Set(rows.map(yearOf))].sort((a, b) => b - a);
+    const options = new Map();
+    for (const row of rows.filter(row => query.year === null || yearOf(row) === query.year))
+      for (const side of ['away', 'home']) {
+        const code = row[`${side}BrefCode`], seasonEndYear = yearOf(row);
+        const club = clubs.find(item => item.code === code);
+        options.set(`${seasonEndYear}:${code}`, { teamSeasonId: row[`${side}TeamSeasonId`], franchiseId: club.id,
+          seasonEndYear, brefCode: code, name: row[`${side}Team`] });
+      }
+    return ok({ seasons: years.map(seasonEndYear => ({ seasonEndYear, label: `${seasonEndYear - 1}-${String(seasonEndYear).slice(-2)}` })),
+      teams: [...options.values()].sort((a, b) => a.name.localeCompare(b.name) || b.seasonEndYear - a.seasonEndYear || a.teamSeasonId - b.teamSeasonId) });
+  }
+  function saveReview(payload, action) {
+    if (payload?.version !== review.summary.version || review.summary.status === 'approved')
+      return problem(409, 'Review changed', 'İnceleme değişti veya onaylandı. Güncel kaydı açın.');
+    if (action === 'reset') {
+      review = { ...review, summary: { ...review.summary, status: 'pending', version: review.summary.version + 1 },
+        draft: structuredClone(source), edits: [], remainingIssues: [], reason: '', reviewer: '', checklist: [] };
+      return ok(structuredClone(review));
+    }
+    if (!Array.isArray(payload.edits) || typeof payload.reason !== 'string' || typeof payload.reviewer !== 'string'
+      || payload.reason.length > 2000 || payload.reviewer.length > 200)
+      return problem(400, 'Invalid correction', 'Düzeltme listesi, gerekçe veya onaylayan adı geçersiz.');
+    const draft = structuredClone(source), edits = [], keys = new Set();
+    for (const edit of payload.edits) {
+      const key = `${edit.teamSeasonId}:${edit.playerId ?? 'team'}:${edit.scopeNo}:${edit.field}`;
+      const row = draft[edit.playerId == null ? 'teamBoxScores' : 'playerBoxScores'].find(row => row.teamSeasonId === edit.teamSeasonId
+        && (row.playerId ?? null) === (edit.playerId ?? null) && row.scopeNo === edit.scopeNo);
+      if (!row || !reviewFields.includes(edit.field) || keys.has(key) || !Number.isSafeInteger(edit.value) || edit.value < 0 || edit.value > 2147483647)
+        return problem(400, 'Invalid correction', 'Alan, değer veya tekrar eden düzeltme geçersiz.');
+      keys.add(key); row[edit.field] = edit.value; edits.push(structuredClone(edit));
+    }
+    const remainingIssues = localIssues(draft);
+    if (action === 'approve' && (remainingIssues.length || !payload.reason.trim() || !payload.reviewer.trim()))
+      return problem(400, 'Invalid correction', 'Onay için tutarlı istatistikler, gerekçe ve onaylayan adı gereklidir.');
+    const version = review.summary.version + 1;
+    const history = action === 'approve' ? [...review.history, { changeId: review.history.length + 1, reviewId: 1, version,
+      reason: payload.reason.trim(), reviewer: payload.reviewer.trim(), approvedAt: '2026-10-22T12:00:00Z',
+      confirmedChecksJson: JSON.stringify(payload.checks || []), changesJson: JSON.stringify(edits.map(edit => ({ ...edit,
+        before: source[edit.playerId == null ? 'teamBoxScores' : 'playerBoxScores'].find(row => row.teamSeasonId === edit.teamSeasonId
+          && (row.playerId ?? null) === (edit.playerId ?? null) && row.scopeNo === edit.scopeNo)[edit.field], after: edit.value }))) }] : review.history;
+    review = { ...review, summary: { ...review.summary, status: action === 'approve' ? 'approved' : 'draft', version },
+      draft, edits, remainingIssues, reason: payload.reason.trim(), reviewer: payload.reviewer.trim(), history };
+    return ok(structuredClone(review));
+  }
+  function handle(method, url, payload = null, context = {}) {
+    const path = url.pathname;
+    const gameMatch = context.scenario === 'listing' && path.match(/^\/api\/games\/(\d+)$/);
+    if (gameMatch && method === 'GET') {
+      const row = rowsFor(context).find(row => row.gameId === Number(gameMatch[1]));
+      const scopeNo = Number(url.searchParams.get('scopeNo') || 0);
+      if (!row || !Number.isInteger(scopeNo) || scopeNo < 0 || scopeNo > 4) return problem(404, 'Game scope not found', 'Fixture maç veya dönem kaydı bulunamadı.');
+      const sideId = teamId => teamId === 1 ? row.awayTeamSeasonId : row.homeTeamSeasonId;
+      const scoreFor = teamId => teamId === 1 ? row.awayScore : row.homeScore;
+      const quarterScore = (teamId, scope) => Math.floor(scoreFor(teamId) / 4) + (scope <= scoreFor(teamId) % 4 ? 1 : 0);
+      const statsFor = (teamId, scope) => {
+        const periods = [1, 2, 3, 4].map(part => ({ pts: quarterScore(teamId, part), fgm: Math.floor(quarterScore(teamId, part) / 2), ftm: quarterScore(teamId, part) % 2 }));
+        const selected = scope ? periods[scope - 1] : periods.reduce((sum, next) => ({ pts: sum.pts + next.pts, fgm: sum.fgm + next.fgm, ftm: sum.ftm + next.ftm }), { pts: 0, fgm: 0, ftm: 0 });
+        const original = source.teamBoxScores.find(stat => stat.teamSeasonId === teamId && stat.scopeNo === scope);
+        return { ...original, ...selected, gameId: row.gameId, teamSeasonId: sideId(teamId),
+          fga: selected.fgm + (scope ? 10 : 40), fta: selected.ftm + (scope ? 2 : 8) };
+      };
+      const hasStats = teamId => row.dataStatus === 'available' || row.dataStatus === 'partial' && teamId === 2;
+      return ok({ game: { ...source.game, gameId: row.gameId, brefGameId: row.brefGameId, gameDate: row.gameDate },
+        scopeNo, scopeLabel: scopeNo ? `Q${scopeNo}` : 'GAME', scopes: source.gameScopes.map(scope => ({ ...scope, gameId: row.gameId })),
+        teams: source.gameTeams.map(team => ({ teamSeasonId: sideId(team.teamSeasonId), side: team.side,
+          name: team.side === 'away' ? row.awayTeam : row.homeTeam, brefCode: team.side === 'away' ? row.awayBrefCode : row.homeBrefCode,
+          reportedScore: scoreFor(team.teamSeasonId), basic: hasStats(team.teamSeasonId) ? statsFor(team.teamSeasonId, scopeNo) : null, advanced: null })),
+        players: source.gamePlayers.map(player => ({ ...player, gameId: row.gameId, teamSeasonId: sideId(player.teamSeasonId),
+          name: review.playerNames[player.playerId], brefPlayerId: player.playerId === 1 ? 'demo01' : 'demo03',
+          basic: hasStats(player.teamSeasonId) ? { ...statsFor(player.teamSeasonId, scopeNo), playerId: player.playerId } : null, advanced: null })),
+        lineScores: source.lineScores.map(line => ({ ...line, gameId: row.gameId, teamSeasonId: sideId(line.teamSeasonId), pts: quarterScore(line.teamSeasonId, line.scopeNo) })),
+        coverage: source.gameTeams.flatMap(team => ['team_basic', 'player_basic'].map(dataset => ({ teamSeasonId: sideId(team.teamSeasonId), scopeNo, dataset,
+          state: hasStats(team.teamSeasonId) ? 'available' : 'unavailable', sourceSnapshotId: 3 }))), warnings: [],
+        review: row.reviewId ? { reviewId: row.reviewId, status: row.reviewStatus } : null });
+    }
+    const handled = path === '/api/box-scores' || path === '/api/box-scores/filter-options'
+      || path === '/api/data-reviews' || path === '/api/data-reviews/filter-options' || /^\/api\/data-reviews\/\d+(?:\/(?:draft|approve|reset))?$/.test(path);
+    if (!handled) return null;
+    const query = queryValues(url);
+    if (!query) return problem(400, 'Invalid filters', 'Sezon, tarih veya sayfalama filtreleri geçersiz.');
+    const rows = rowsFor(context);
+    const reviewRows = context.scenario === 'listing' ? [{ ...review.summary, seasonEndYear: 2026, awayBrefCode: 'HOU', homeBrefCode: 'OKC' }] : [];
+    if (method === 'GET' && path === '/api/box-scores/filter-options') return optionsFor(rows, query);
+    if (method === 'GET' && path === '/api/data-reviews/filter-options') return optionsFor(reviewRows.map(row => ({ ...row, awayTeamSeasonId: 1, homeTeamSeasonId: 2 })), query);
+    if (method === 'GET' && path === '/api/box-scores') {
+      if (![null, '', 'all', 'available', 'partial', 'missing'].includes(query.dataStatus)
+        || ![null, '', 'all', 'none', 'pending', 'draft', 'approved'].includes(query.reviewStatus))
+        return problem(400, 'Invalid filters', 'Veri veya inceleme durumu geçersiz.');
+      return paged(rows.filter(row => matches(row, query)
+        && (!query.dataStatus || query.dataStatus === 'all' || row.dataStatus === query.dataStatus)
+        && (!query.reviewStatus || query.reviewStatus === 'all' || (query.reviewStatus === 'none' ? row.reviewId == null : row.reviewStatus === query.reviewStatus)))
+        .sort((a, b) => b.gameDate.localeCompare(a.gameDate) || b.gameId - a.gameId), query);
+    }
+    if (method === 'GET' && path === '/api/data-reviews') {
+      if (![null, '', 'pending', 'draft', 'approved'].includes(query.status)) return problem(400, 'Invalid filters', 'İnceleme durumu geçersiz.');
+      return paged(reviewRows.filter(row => matches(row, query) && (!query.status || row.status === query.status))
+        .sort((a, b) => b.gameDate.localeCompare(a.gameDate) || b.reviewId - a.reviewId), query);
+    }
+    const match = path.match(/^\/api\/data-reviews\/(\d+)(?:\/(draft|approve|reset))?$/);
+    if (match && (Number(match[1]) !== 1 || context.scenario !== 'listing')) return problem(404, 'Review not found', 'İnceleme bulunamadı.');
+    if (match && method === 'GET' && !match[2]) return ok(structuredClone(review));
+    if (match && (method === 'PUT' && match[2] === 'draft' || method === 'POST' && ['approve', 'reset'].includes(match[2])))
+      return saveReview(payload, match[2]);
+    return problem(405, 'Method not allowed', 'Fixture bu yöntemi desteklemiyor.');
+  }
+  return { reset, handle };
+}
+
 function respond(response, code, body) {
   response.writeHead(code, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(body));
 }
 const depth = createDepthFixture(respond);
+const listing = createListingFixture();
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
   let body = ''; for await (const chunk of request) body += chunk;
   if (url.pathname === '/__test') {
     const control = body ? JSON.parse(body) : {};
     depth.reset(control);
-    if (control.scenario) { scenario = control.scenario; clearTimeout(finishTimer); current = null; available = !!control.available; }
+    if (control.scenario) { scenario = control.scenario; listing.reset(); clearTimeout(finishTimer); current = null; available = !!control.available; }
     if (control.scenario) {
       histories.clear(); tracked.clear(); requests.length = 0;
       if (scenario === 'tracking') {
@@ -71,6 +263,8 @@ const server = http.createServer(async (request, response) => {
   if (url.pathname === '/health/database') { response.writeHead(scenario === 'offline' ? 503 : 200, { 'Content-Type': 'text/plain' }); return response.end(scenario === 'offline' ? 'Unhealthy' : 'Healthy'); }
   if (url.pathname === '/api/scraping/active-run') return respond(response, 200, { run: depth.active() || (current?.status === 'running' ? { runId: current.runId, jobType: 'box_scores', status: current.status, executionState: current.executionState, canCancel: current.canCancel } : null) });
   if (await depth.handle(request, response, url, body, current?.status === 'running' ? { ...current, jobType: 'box_scores' } : null)) return;
+  const listed = listing.handle(request.method, url, body ? JSON.parse(body) : null, { scenario, available });
+  if (listed) return respond(response, listed.status, listed.body);
   if (url.pathname === '/api/scraping/runs' && request.method === 'GET') return respond(response, 200, [...histories.values()].reverse());
   if (url.pathname === '/api/scraping/runs' && request.method === 'POST') {
     if (depth.active() || current?.status === 'running') { const active = depth.active() || { ...current, jobType: 'box_scores' }; return respond(response, 409, { title: 'Already active', runId: active.runId, jobType: active.jobType }); }
@@ -134,4 +328,5 @@ const server = http.createServer(async (request, response) => {
   }
   return respond(response, 404, { title: 'Unknown fixture route' });
 });
-server.listen(Number(process.env.MOCK_API_PORT) || 5090, '127.0.0.1', () => console.log(`Synthetic browser-QA API on http://127.0.0.1:${server.address().port}. No database or source requests.`));
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  server.listen(Number(process.env.MOCK_API_PORT) || 5090, '127.0.0.1', () => console.log(`Synthetic browser-QA API on http://127.0.0.1:${server.address().port}. No database or source requests.`));

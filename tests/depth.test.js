@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApi, ApiError } from '../src/api.js';
-import { canRetryDepthTarget, canRetryDiscovery, depthChartRequest, depthNumber, depthProgress } from '../src/depthCharts.js';
+import { canRetryDepthTarget, canRetryDiscovery, depthChartRequest, depthListQuery, depthNumber, depthProgress } from '../src/depthCharts.js';
+import { createDepthFixture } from './mock-depth.mjs';
 
 test('depth season selection uses sorted unique years and explicit refresh, with no game dates', () => {
   assert.deepEqual(depthChartRequest([2027, '2023', 2023], true), { seasonEndYears: [2023, 2027], forceRefresh: true });
@@ -24,6 +25,27 @@ test('retry distinguishes failed season discovery from chart results and never r
   for (const status of ['failed', 'interrupted', 'cancelled', 'pending', 'source_unavailable']) assert.equal(canRetryDepthTarget({ status }), true);
   assert.equal(canRetryDiscovery({ discoveryStatus: 'failed' }), true);
   assert.equal(canRetryDiscovery({ discoveryStatus: 'reused' }), false);
+});
+test('list requests separate filter and pagination state from selected detail and version routes', () => {
+  const filters = { seasonEndYear: 2023, team: 'LAL', state: 'saved', page: 2, pageSize: 25 };
+  assert.deepEqual(depthListQuery({ ...filters, teamSeasonId: 1, versionId: 2 }), filters);
+  assert.deepEqual(depthListQuery({ ...filters, teamSeasonId: 99, versionId: 3 }), filters);
+  assert.deepEqual(depthListQuery({}), { seasonEndYear: '', team: '', state: '', page: 1, pageSize: 25 });
+});
+test('depth fixture supports 25-row filtered pages and direct version reads outside the visible page', async () => {
+  const responses = [];
+  const fixture = createDepthFixture((_response, status, body) => responses.push({ status, body }));
+  const get = path => fixture.handle({ method: 'GET' }, {}, new URL(path, 'http://fixture.invalid'), '', null);
+  await get('/api/depth-charts?seasonEndYear=2023&page=2&pageSize=25');
+  const page = responses.at(-1).body;
+  assert.equal(page.pageSize, 25); assert.equal(page.total, 30); assert.equal(page.items.length, 5);
+  await get('/api/depth-charts/teams/1/versions/1');
+  assert.equal(responses.at(-1).status, 200);
+  assert.equal(responses.at(-1).body.team.teamSeasonId, 1);
+  assert.equal(responses.at(-1).body.version.versionId, 1);
+  fixture.reset({ scenario: 'depth-empty' });
+  await get('/api/depth-charts/teams/1');
+  assert.deepEqual(responses.at(-1).body.entries, []);
 });
 test('depth API contracts preserve full-season bodies, independent read paths, pagination and distinct retry selectors', async () => {
   const original = globalThis.fetch; const calls = [];

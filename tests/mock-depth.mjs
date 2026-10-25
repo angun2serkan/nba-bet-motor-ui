@@ -1,8 +1,11 @@
 // Local synthetic API only. This fixture never fetches Basketball Reference or opens a database.
+import { createDepthLayoutFixture } from './depth-layout-fixture.mjs';
+
 export function createDepthFixture(respond) {
   let scenario = 'success';
   let current = null;
   let nextId = 100;
+  let sourceVersionId = 2;
   let timers = [];
   const histories = new Map();
   const targets = new Map();
@@ -13,7 +16,7 @@ export function createDepthFixture(respond) {
   const team = (year, index) => ({ teamSeasonId: (year - 2023) * 30 + index + 1, seasonEndYear: year,
     teamName: index === 0 ? 'Los Angeles Lakers' : index === 1 ? 'Boston Celtics' : `Örnek NBA Takımı ${index + 1}`,
     brefCode: index === 0 ? 'LAL' : index === 1 ? 'BOS' : `T${String(index + 1).padStart(2, '0')}`,
-    hasChart: year === 2023 && index === 0, currentVersionId: year === 2023 && index === 0 ? 2 : null,
+    hasChart: year === 2023 && index === 0, currentVersionId: year === 2023 && index === 0 ? sourceVersionId : null,
     playerCount: year === 2023 && index === 0 ? scenario === 'depth-empty' ? 0 : 3 : 0,
     lastSuccessfulFetchedAt: year === 2023 && index === 0 ? now : null,
     lastAttempt: year === 2023 && index === 0 ? attempt(scenario === 'depth-stale' ? 'failed' : 'succeeded') : null });
@@ -21,6 +24,12 @@ export function createDepthFixture(respond) {
   const version = id => ({ versionId: id, parserVersion: 'depth-chart-v1', contentSha256: String(id).repeat(64), chartKind: 'season_summary', createdAt: id === 1 ? '2026-10-20T10:00:00Z' : now, sourceSnapshotId: id === 1 ? 9 : 10 });
   const entry = (positionCode, sourceOrder, playerId, playerName, winShares = 1.2) => ({ positionCode, sourceOrder, playerId, playerBrefId: `demo${playerId}`, playerName,
     positionRaw: positionCode, minutesPlayed: playerId === 2 ? 0 : 2042, pointsPerGame: playerId === 3 ? null : 14.5, reboundsPerGame: 0, assistsPerGame: 3.2, winShares, sourceStatsRaw: 'Synthetic source statistics' });
+  const layout = createDepthLayoutFixture({ getTeam: id => teams().find(row => row.teamSeasonId === id),
+    getSourceCards: (id, versionId) => scenario === 'depth-empty' ? [] : [
+      entry('PG', 1, 1, 'Deneme Oyuncusu A'), entry('SG', 1, 2, 'Deneme Oyuncusu B'),
+      entry('C', 1, 3, versionId === 1 ? 'Önceki Oyuncu' : 'Deneme Oyuncusu C')
+    ].map((row, index) => ({ cardId: `${id.toString(16).padStart(8, '0')}-${versionId.toString(16).padStart(4, '0')}-4000-8000-${(index + 1).toString(16).padStart(12, '0')}`,
+      playerId: row.playerId, playerName: row.playerName, positionCode: row.positionCode, order: row.sourceOrder })) });
   function makeRun(years, failedDiscovery = false, running = false) {
     const runId = nextId++;
     const seasons = years.map(year => ({ seasonEndYear: year, discoveryStatus: running ? 'pending' : failedDiscovery && year === 2027 ? 'failed' : 'succeeded', discoverySnapshotId: running ? null : 11,
@@ -63,17 +72,22 @@ export function createDepthFixture(respond) {
   return {
     reset(control = {}) {
       if (control.scenario) {
+        layout.reset();
+        sourceVersionId = 2;
         scenario = control.scenario; timers.forEach(clearTimeout); timers = []; histories.clear(); targets.clear(); current = null; nextId = 100;
         if (scenario === 'depth-discovery') makeRun([2023, 2027], false, true);
         if (scenario === 'depth-partial') makeRun([2023, 2027], true, false);
       }
       if (control.depthPhase) advance(control.depthPhase);
+      if (control.depthLayoutSourceVersion) { layout.advanceSource(1, Number(control.depthLayoutSourceVersion)); sourceVersionId = Number(control.depthLayoutSourceVersion); }
     },
     active() { return current?.status === 'running' ? { runId: current.runId, jobType: 'depth_charts', status: current.status, executionState: current.progress.executionState, canCancel: current.progress.canCancel } : null; },
     async handle(request, response, url, body, activeBoxRun) {
       const path = url.pathname;
       if (!path.startsWith('/api/depth-charts')) return false;
-      const page = (items) => { const pageNo = Number(url.searchParams.get('page')) || 1; const pageSize = Number(url.searchParams.get('pageSize')) || 50; respond(response, 200, { items: items.slice((pageNo - 1) * pageSize, pageNo * pageSize), page: pageNo, pageSize, total: items.length }); };
+      const layoutResult = layout.handle(request.method, url, body ? JSON.parse(body) : null);
+      if (layoutResult) { respond(response, layoutResult.status, layoutResult.body); return true; }
+      const page = (items, defaultPageSize = 25) => { const pageNo = Number(url.searchParams.get('page')) || 1; const pageSize = Number(url.searchParams.get('pageSize')) || defaultPageSize; respond(response, 200, { items: items.slice((pageNo - 1) * pageSize, pageNo * pageSize), page: pageNo, pageSize, total: items.length }); };
       if (path === '/api/depth-charts/coverage') respond(response, 200, scenario === 'depth-no-seasons' ? [] : Array.from({ length: 5 }, (_, offset) => {
         const year = 2023 + offset; const discovered = year !== 2027 || current?.seasons.some(row => row.seasonEndYear === year && row.discoveryStatus === 'succeeded');
         return { seasonId: offset + 1, seasonEndYear: year, seasonLabel: `${year - 1}-${year}`, boxScoreTeamCount: offset === 4 ? 6 : 30, knownTeamCount: discovered ? 30 : 6,
@@ -88,13 +102,13 @@ export function createDepthFixture(respond) {
         if (state === 'saved') rows = rows.filter(row => row.hasChart);
         if (state === 'missing') rows = rows.filter(row => !row.hasChart);
         if (state === 'failed') rows = rows.filter(row => row.lastAttempt?.status === 'failed');
-        page(rows);
-      } else if (/^\/api\/depth-charts\/teams\/\d+\/versions$/.test(path)) respond(response, 200, [version(2), version(1)]);
+        page(rows.sort((left, right) => right.seasonEndYear - left.seasonEndYear || left.teamName.localeCompare(right.teamName, 'en') || left.teamSeasonId - right.teamSeasonId));
+      } else if (/^\/api\/depth-charts\/teams\/\d+\/versions$/.test(path)) respond(response, 200, Array.from({ length: sourceVersionId }, (_, index) => version(sourceVersionId - index)));
       else if (/^\/api\/depth-charts\/teams\/\d+(\/versions\/\d+)?$/.test(path)) {
         const teamId = Number(path.split('/')[4]); const item = teams().find(row => row.teamSeasonId === teamId);
         if (!item?.hasChart) respond(response, 404, { title: 'Depth chart not found' });
         else {
-          const versionId = path.includes('/versions/') ? Number(path.split('/').at(-1)) : 2;
+          const versionId = path.includes('/versions/') ? Number(path.split('/').at(-1)) : sourceVersionId;
           respond(response, 200, { team: item, version: version(versionId), source: { ...source(versionId === 1 ? 9 : 10), fetchedAt: versionId === 1 ? '2026-10-20T10:00:00Z' : now }, lastSuccessfulSource: source(),
             entries: scenario === 'depth-empty' ? [] : [entry('PG', 1, 1, 'Deneme Oyuncusu A'), entry('SG', 1, 2, 'Deneme Oyuncusu B', -0.3), entry('C', 1, 3, versionId === 1 ? 'Önceki Oyuncu' : 'Deneme Oyuncusu C')],
             warnings: scenario === 'depth-empty' ? [] : [{ positionCode: 'C', sourceOrder: 1, field: 'pointsPerGame', rawValue: 'invalid', reason: 'invalid_number' }] });
@@ -112,7 +126,7 @@ export function createDepthFixture(respond) {
         let rows = targets.get(Number(path.split('/')[4])) || []; const group = url.searchParams.get('group');
         if (group === 'saved') rows = rows.filter(row => ['succeeded', 'unchanged', 'already_saved'].includes(row.attempt.status));
         if (group === 'unsaved') rows = rows.filter(row => !['succeeded', 'unchanged', 'already_saved'].includes(row.attempt.status));
-        page(rows);
+        page(rows, 50);
       } else if (/\/runs\/\d+\/retry$/.test(path)) {
         const active = this.active() || activeBoxRun;
         if (active) respond(response, 409, { title: 'Already active', runId: active.runId, jobType: active.jobType || 'box_scores' });
