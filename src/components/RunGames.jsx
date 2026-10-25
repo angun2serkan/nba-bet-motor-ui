@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { canRetryScrapeGame, date, integer, scrapeGameLabels } from '../format.js';
+import { canRetryNbaRun } from '../sourceImports.js';
 
 export default function RunGames({ api, run, active, retrying, onRetry, onSelectGame, selectedGameId, onOpenReviews }) {
   const [group, setGroup] = useState('saved');
@@ -28,6 +29,7 @@ export default function RunGames({ api, run, active, retrying, onRetry, onSelect
   const summary = data?.summary;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const retryable = summary && summary.failed + summary.interrupted + summary.pending > 0;
+  const untrackedNbaFailure = canRetryNbaRun(run) && summary?.total === 0;
   function changeGroup(value) { setGroup(value); setPage(1); onSelectGame(null); }
   return (
     <section className="panel" aria-labelledby="run-games-title">
@@ -62,7 +64,7 @@ export default function RunGames({ api, run, active, retrying, onRetry, onSelect
         <div className="pagination"><button className="secondary-button" disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)}>Önceki</button>
           <span className="muted small">{page} / {totalPages} · {integer(data.total)} maç</span>
           <button className="secondary-button" disabled={loading || page >= totalPages} onClick={() => setPage(value => value + 1)}>Sonraki</button></div>
-      </> : <p className="empty" role="status">{loading ? 'Maçlar yükleniyor…' : group === 'saved' ? 'Bu çalışmada henüz kaydedilen maç yok.' : 'Kaydedilemeyen maç yok.'}</p>}
+      </> : <p className="empty" role="status">{loading ? 'Maçlar yükleniyor…' : untrackedNbaFailure ? 'NBA sayfası okunamadığı için maç takip satırı oluşturulamadı. Çalışma hatasını kontrol edip NBA sayfasını yeniden deneyebilirsiniz.' : group === 'saved' ? 'Bu çalışmada henüz kaydedilen maç yok.' : 'Kaydedilemeyen maç yok.'}</p>}
     </section>
   );
 }

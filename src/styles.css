@@ -235,3 +235,21 @@ tr:last-child td, tr:last-child th { border-bottom: 0; }
 .depth-drag-preview { position: fixed; z-index: 1000; pointer-events: none; border: 1px solid #c56b3d; border-radius: 7px; background: #fffaf5; padding: 12px; max-width: 230px; box-shadow: 0 6px 18px #34200f33; font-size: 13px; font-weight: 650; }
 .depth-board-announcement { min-height: 20px; color: #687589; font-size: 12px; margin-top: 10px; }
 @media (max-width: 550px) { .depth-layout-toolbar > button { flex: 1 1 140px; } .depth-layout-page > .section-heading { flex-wrap: wrap; } .depth-drag-handle { width: 44px; } .depth-card-actions button { min-height: 40px; } }
+.review-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.source-badges { display: flex; flex-wrap: wrap; gap: 5px; }
+.source-status-filter { display: block; max-width: 320px; margin: 12px 0; }
+.source-import-detail { border-top: 1px solid #e3e8ef; padding-top: 22px; margin-top: 22px; }
+.source-import-detail h3 { scroll-margin-top: 20px; }
+.source-mappings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 14px; margin: 10px 0 18px; }
+.source-mappings label { display: grid; gap: 5px; min-width: 0; }
+.source-player-mapping { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.source-mappings small { font-size: 11px; color: #687589; }
+.source-mappings select { width: 100%; min-width: 0; }
+.source-publish { display: flex; align-items: start; gap: 9px; margin: 18px 0; }
+.source-publish input { width: auto; margin-top: 3px; }
+.source-differences { margin: 24px 0; }
+.nba-source-data { margin-top: 18px; }
+.nba-source-data .player-name small, .nba-source-data th small { display: block; font-size: 11px; }
+.game-sources > label { display: block; max-width: 620px; }
+#source-game-url { min-width: 0; width: 100%; }
+@media (max-width: 550px) { .review-tabs > button { flex: 1; } .source-import-detail .section-heading { flex-wrap: wrap; } .source-mappings { grid-template-columns: minmax(0, 1fr); } }

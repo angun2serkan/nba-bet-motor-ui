@@ -3,12 +3,14 @@ import http from 'node:http';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDepthFixture } from './mock-depth.mjs';
+import { createNbaFixture } from './mock-nba.mjs';
 import { localIssues, reviewFields } from '../src/reviews.js';
 let scenario = 'success';
 let available = false;
 let nextId = 1;
 let current = null;
 let finishTimer;
+let nbaAccessRecovered = false;
 const requests = [];
 const histories = new Map();
 const tracked = new Map();
@@ -20,6 +22,7 @@ function summary(rows) {
   const count = status => rows.filter(row => row.status === status).length;
   const saved = count('succeeded'), alreadySaved = count('already_saved');
   return { total: rows.length, saved, alreadySaved, failed: count('failed'), pending: count('pending'),
+    needsReview: count('needs_review'),
     processing: count('processing'), interrupted: count('interrupted'), notReady: count('not_ready'),
     savedTotal: saved + alreadySaved, unsavedTotal: rows.length - saved - alreadySaved };
 }
@@ -108,7 +111,7 @@ export function createListingFixture() {
       return null;
     return { page, pageSize, year, team: (value('team') || '').trim().toLowerCase(),
       fromDate: value('fromDate'), toDate: value('toDate'), status: value('status'),
-      dataStatus: value('dataStatus'), reviewStatus: value('reviewStatus') };
+      dataStatus: value('dataStatus'), reviewStatus: value('reviewStatus'), provider: value('provider') };
   }
   function matches(row, query) {
     return (query.year === null || yearOf(row) === query.year)
@@ -119,9 +122,10 @@ export function createListingFixture() {
   const paged = (rows, query) => ok({ items: structuredClone(rows.slice((query.page - 1) * query.pageSize, query.page * query.pageSize)),
     total: rows.length, page: query.page, pageSize: query.pageSize });
   function rowsFor(context) {
+    const sources = row => ['basketball_reference', ...(row.gameId === 1 && context.nbaSources?.length ? ['nba'] : [])];
     if (context.scenario === 'listing') return allRows.map((row, index) => index === 0
-      ? { ...row, reviewId: 1, reviewStatus: review.summary.status, dataStatus: review.summary.status === 'approved' ? 'available' : 'missing' } : row);
-    return context.available ? [{ ...allRows[0], ...gameList[0], seasonEndYear: 2026, dataStatus: 'available' }] : [];
+      ? { ...row, sources: sources(row), reviewId: 1, reviewStatus: review.summary.status, dataStatus: review.summary.status === 'approved' ? 'available' : 'missing' } : { ...row, sources: sources(row) });
+    return context.available ? [{ ...allRows[0], ...gameList[0], sources: sources(allRows[0]), seasonEndYear: 2026, dataStatus: 'available' }] : [];
   }
   function optionsFor(rows, query) {
     const years = [...new Set(rows.map(yearOf))].sort((a, b) => b - a);
@@ -211,9 +215,11 @@ export function createListingFixture() {
     if (method === 'GET' && path === '/api/data-reviews/filter-options') return optionsFor(reviewRows.map(row => ({ ...row, awayTeamSeasonId: 1, homeTeamSeasonId: 2 })), query);
     if (method === 'GET' && path === '/api/box-scores') {
       if (![null, '', 'all', 'available', 'partial', 'missing'].includes(query.dataStatus)
-        || ![null, '', 'all', 'none', 'pending', 'draft', 'approved'].includes(query.reviewStatus))
+        || ![null, '', 'all', 'none', 'pending', 'draft', 'approved'].includes(query.reviewStatus)
+        || ![null, '', 'basketball_reference', 'nba'].includes(query.provider))
         return problem(400, 'Invalid filters', 'Veri veya inceleme durumu geçersiz.');
       return paged(rows.filter(row => matches(row, query)
+        && (!query.provider || row.sources.includes(query.provider))
         && (!query.dataStatus || query.dataStatus === 'all' || row.dataStatus === query.dataStatus)
         && (!query.reviewStatus || query.reviewStatus === 'all' || (query.reviewStatus === 'none' ? row.reviewId == null : row.reviewStatus === query.reviewStatus)))
         .sort((a, b) => b.gameDate.localeCompare(a.gameDate) || b.gameId - a.gameId), query);
@@ -238,13 +244,23 @@ function respond(response, code, body) {
 }
 const depth = createDepthFixture(respond);
 const listing = createListingFixture();
+const nba = createNbaFixture();
+export function fixtureRunDetail(run) {
+  if (!run) return null;
+  const blocked = /HTTP\s*403/i.test(run.errorText || '');
+  return { run, sourceSnapshots: run.status === 'running' ? [] : [{ snapshotId: run.runId,
+    httpStatus: blocked ? 403 : 200, url: run.sourceGameUrl || (blocked ? 'https://www.basketball-reference.com/boxscores/202510210OKC.html' : 'https://www.basketball-reference.com/leagues/NBA_2026_games.html'),
+    ...(blocked ? { errorText: 'Source blocked.' } : {}) }] };
+}
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, 'http://localhost');
   let body = ''; for await (const chunk of request) body += chunk;
   if (url.pathname === '/__test') {
     const control = body ? JSON.parse(body) : {};
     depth.reset(control);
-    if (control.scenario) { scenario = control.scenario; listing.reset(); clearTimeout(finishTimer); current = null; available = !!control.available; }
+    nba.reset(control);
+    if (control.scenario) { scenario = control.scenario; nbaAccessRecovered = false; listing.reset(); clearTimeout(finishTimer); current = null; available = !!control.available; }
+    if (typeof control.nbaAccessRecovered === 'boolean') nbaAccessRecovered = control.nbaAccessRecovered;
     if (control.scenario) {
       histories.clear(); tracked.clear(); requests.length = 0;
       if (scenario === 'tracking') {
@@ -257,27 +273,33 @@ const server = http.createServer(async (request, response) => {
         tracked.set(9, rows); histories.set(9, current); nextId = 10; available = true;
       }
     }
-    return respond(response, 200, { scenario, requests, current });
+    return respond(response, 200, { scenario, nbaAccessRecovered, requests, current });
   }
   requests.push({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body: body ? JSON.parse(body) : null });
   if (url.pathname === '/health/database') { response.writeHead(scenario === 'offline' ? 503 : 200, { 'Content-Type': 'text/plain' }); return response.end(scenario === 'offline' ? 'Unhealthy' : 'Healthy'); }
   if (url.pathname === '/api/scraping/active-run') return respond(response, 200, { run: depth.active() || (current?.status === 'running' ? { runId: current.runId, jobType: 'box_scores', status: current.status, executionState: current.executionState, canCancel: current.canCancel } : null) });
   if (await depth.handle(request, response, url, body, current?.status === 'running' ? { ...current, jobType: 'box_scores' } : null)) return;
-  const listed = listing.handle(request.method, url, body ? JSON.parse(body) : null, { scenario, available });
+  const sourceImport = nba.handle(request.method, url, body ? JSON.parse(body) : null);
+  if (sourceImport) return respond(response, sourceImport.status, sourceImport.body);
+  const listed = listing.handle(request.method, url, body ? JSON.parse(body) : null, { scenario: ['nba', 'nba-blocked'].includes(scenario) ? 'listing' : scenario, available, nbaSources: nba.sources(1) });
   if (listed) return respond(response, listed.status, listed.body);
   if (url.pathname === '/api/scraping/runs' && request.method === 'GET') return respond(response, 200, [...histories.values()].reverse());
   if (url.pathname === '/api/scraping/runs' && request.method === 'POST') {
     if (depth.active() || current?.status === 'running') { const active = depth.active() || { ...current, jobType: 'box_scores' }; return respond(response, 409, { title: 'Already active', runId: active.runId, jobType: active.jobType }); }
     const selections = JSON.parse(body);
-    current = { runId: nextId++, status: 'running', executionState: 'running', canCancel: true, ...selections,
+    current = { runId: nextId++, status: 'running', executionState: 'running', canCancel: true, provider: 'basketball_reference', startedAt: new Date().toISOString(), ...selections,
       progress: { stage: 'fetching_boxscore', totalGames: 1, importedGames: 0, skippedGames: 0, failedGames: 0 } };
     histories.set(current.runId, current);
-    tracked.set(current.runId, [trackingRow('202510210OKC', 'processing')]);
+    const nbaRun = current.provider === 'nba';
+    const target = { ...trackingRow(nbaRun ? '0022500001' : '202510210OKC', 'processing'), ...(nbaRun ? { sourceUrl: selections.sourceGameUrl, brefGameId: null } : {}) };
+    tracked.set(current.runId, nbaRun ? [] : [target]);
     if (scenario !== 'hold') finishTimer = setTimeout(() => {
-      current.status = scenario === 'blocked' ? 'failed' : 'succeeded'; current.executionState = 'finished'; current.canCancel = false;
-      current.progress = { stage: 'finished', totalGames: 1, importedGames: scenario === 'blocked' ? 0 : 1, skippedGames: 0, failedGames: scenario === 'blocked' ? 1 : 0 };
-      tracked.set(current.runId, [trackingRow('202510210OKC', scenario === 'blocked' ? 'failed' : 'succeeded', scenario === 'blocked' ? null : 1)]);
-      if (scenario === 'blocked') current.errorText = 'Box score request failed (HTTP 403).'; else available = true;
+      const blocked = scenario === 'blocked' || scenario === 'nba-blocked' && !nbaAccessRecovered;
+      current.status = blocked ? 'failed' : 'succeeded'; current.executionState = 'finished'; current.canCancel = false;
+      current.progress = { stage: 'finished', totalGames: 1, importedGames: blocked || nbaRun ? 0 : 1, skippedGames: !blocked && nbaRun ? 1 : 0, failedGames: blocked ? 1 : 0 };
+      tracked.set(current.runId, blocked && nbaRun ? [] : [{ ...target, status: blocked ? 'failed' : nbaRun ? 'needs_review' : 'succeeded', gameId: blocked || nbaRun ? null : 1, errorText: blocked ? 'Kaynak HTTP 403 yanıtladı.' : nbaRun ? 'NBA kaydı kimlik eşleştirmesi bekliyor.' : null }]);
+      if (blocked) current.errorText = 'Box score request failed (HTTP 403).';
+      else { available = true; if (nbaRun) nba.capture(selections.sourceGameUrl); }
     }, 2200);
     return respond(response, 202, { runId: current.runId, status: current.status });
   }
@@ -295,17 +317,25 @@ const server = http.createServer(async (request, response) => {
   if (retryRoute) {
     if (depth.active() || current?.status === 'running') { const active = depth.active() || { ...current, jobType: 'box_scores' }; return respond(response, 409, { title: 'Already active', runId: active.runId, jobType: active.jobType }); }
     const parent = histories.get(Number(retryRoute[1]));
+    if (!parent) return respond(response, 404, { title: 'Run not found' });
     const requestBody = JSON.parse(body);
+    const nbaRun = parent.provider === 'nba';
     const targets = (tracked.get(parent.runId) || []).filter(row => ['failed', 'interrupted', 'pending'].includes(row.status)
       && (!requestBody.gameKey || row.gameKey === requestBody.gameKey));
+    if (nbaRun && parent.status === 'failed' && !targets.length) targets.push({ ...trackingRow('0022500001', 'pending'), brefGameId: null, sourceUrl: parent.sourceGameUrl });
     current = { ...parent, runId: nextId++, parentRunId: parent.runId, historyInferred: false, status: 'running',
+      errorText: null, startedAt: new Date().toISOString(), finishedAt: null,
       executionState: 'running', canCancel: true, progress: { totalGames: targets.length, importedGames: 0, skippedGames: 0, failedGames: 0 } };
     const job = current;
-    histories.set(job.runId, job); tracked.set(job.runId, targets.map(row => ({ ...row, status: 'processing' })));
+    histories.set(job.runId, job); tracked.set(job.runId, nbaRun ? [] : targets.map(row => ({ ...row, status: 'processing', errorText: null })));
     finishTimer = setTimeout(() => {
-      job.status = 'succeeded'; job.executionState = 'finished'; job.canCancel = false;
-      job.progress.importedGames = targets.length;
-      tracked.set(job.runId, targets.map(row => ({ ...row, status: 'succeeded', gameId: 1, errorText: null })));
+      const blocked = nbaRun && scenario === 'nba-blocked' && !nbaAccessRecovered;
+      job.status = blocked ? 'failed' : 'succeeded'; job.executionState = 'finished'; job.canCancel = false; job.finishedAt = new Date().toISOString();
+      job.errorText = blocked ? 'Box score request failed (HTTP 403).' : null;
+      job.progress = { stage: 'finished', totalGames: targets.length, importedGames: blocked || nbaRun ? 0 : targets.length,
+        skippedGames: !blocked && nbaRun ? targets.length : 0, failedGames: blocked ? targets.length : 0 };
+      tracked.set(job.runId, blocked ? [] : targets.map(row => ({ ...row, status: nbaRun ? 'needs_review' : 'succeeded', gameId: nbaRun ? null : 1, errorText: nbaRun ? 'NBA kaydı kimlik eşleştirmesi bekliyor.' : null })));
+      if (nbaRun && !blocked) { nba.capture(job.sourceGameUrl); available = true; }
     }, 500);
     return respond(response, 202, { runId: job.runId, status: 'running' });
   }
@@ -315,9 +345,10 @@ const server = http.createServer(async (request, response) => {
     tracked.set(current.runId, (tracked.get(current.runId) || []).map(row => ({ ...row, status: 'interrupted', errorText: 'İşlem durduruldu.' })));
     return respond(response, 202, current);
   }
-  if (/\/api\/scraping\/runs\/\d+$/.test(url.pathname)) return respond(response, 200, { run: histories.get(Number(url.pathname.split('/').at(-1))) || current, sourceSnapshots: current?.errorText?.includes('403')
-    ? [{ snapshotId: 1, httpStatus: 403, url: 'https://www.basketball-reference.com/boxscores/202510210OKC.html', errorText: 'Source blocked.' }]
-    : [{ snapshotId: 1, httpStatus: 200, url: 'https://www.basketball-reference.com/leagues/NBA_2026_games.html' }] });
+  if (/\/api\/scraping\/runs\/\d+$/.test(url.pathname)) {
+    const detail = fixtureRunDetail(histories.get(Number(url.pathname.split('/').at(-1))));
+    return detail ? respond(response, 200, detail) : respond(response, 404, { title: 'Run not found' });
+  }
   if (url.pathname === '/api/games') return respond(response, 200, available && url.searchParams.get('seasonEndYear') === '2026' &&
     (!url.searchParams.get('fromDate') || url.searchParams.get('fromDate') <= '2025-10-21') && (!url.searchParams.get('toDate') || url.searchParams.get('toDate') >= '2025-10-21') ? gameList : []);
   if (url.pathname === '/api/games/1') {

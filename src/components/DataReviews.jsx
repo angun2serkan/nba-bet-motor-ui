@@ -194,8 +194,8 @@ export default function DataReviews({ api, connected, query, onQueryChange, onNa
         {options.seasons.map(item => <option key={item.seasonEndYear} value={item.seasonEndYear}>{item.label}</option>)}</select></label>
       <label>Takım<input value={filters.team} maxLength="100" list="review-team-options" placeholder="Takım adı veya kodu" onChange={e => setFilters({ ...filters, team: e.target.value })} /></label>
       <datalist id="review-team-options">{[...new Map(options.teams.map(team => [team.brefCode, team])).values()].map(team => <option key={team.brefCode} value={team.brefCode}>{team.name}</option>)}</datalist>
-      <label>Başlangıç<input type="date" value={filters.fromDate} onChange={e => setFilters({ ...filters, fromDate: e.target.value })} /></label>
-      <label>Bitiş<input type="date" value={filters.toDate} onChange={e => setFilters({ ...filters, toDate: e.target.value })} /></label>
+      <label>Başlangıç · NBA maç günü<input type="date" value={filters.fromDate} onChange={e => setFilters({ ...filters, fromDate: e.target.value })} /></label>
+      <label>Bitiş · NBA maç günü<input type="date" value={filters.toDate} onChange={e => setFilters({ ...filters, toDate: e.target.value })} /></label>
       <label>Durum<select value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })}><option value="">Tümü</option>{['pending', 'draft', 'approved'].map(s => <option key={s} value={s}>{reviewLabels[s]}</option>)}</select></label>
       <button className="secondary-button" disabled={busy || !connected}>Filtrele</button>
       <button type="button" className="text-button" disabled={busy} onClick={() => {

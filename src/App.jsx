@@ -9,7 +9,7 @@ import BoxScoreListPage from './pages/BoxScoreListPage.jsx';
 import DepthChartScrapePage from './pages/DepthChartScrapePage.jsx';
 import DepthChartListPage from './pages/DepthChartListPage.jsx';
 import DepthChartDetailPage from './pages/DepthChartDetailPage.jsx';
-import DataReviews from './components/DataReviews.jsx';
+import ReviewPage from './pages/ReviewPage.jsx';
 
 const api = createApi(import.meta.env.VITE_API_BASE_URL || '');
 const groups = [
@@ -24,9 +24,10 @@ export default function App() {
   const connectionRequest = useRef(null);
   const draftCache = useRef(new Map());
   const layoutDraftCache = useRef(new Map());
+  const sourceDraftCache = useRef(new Map());
   useEffect(() => {
     const preserveDrafts = event => {
-      if ([...draftCache.current.values(), ...layoutDraftCache.current.values()].some(value => value.dirty)) {
+      if ([...draftCache.current.values(), ...layoutDraftCache.current.values(), ...sourceDraftCache.current.values()].some(value => value.dirty)) {
         event.preventDefault(); event.returnValue = '';
       }
     };
@@ -71,10 +72,10 @@ export default function App() {
     {!connected && connection !== 'checking' && <p className="notice warning" role="status">Backend bağlantısı kurulamadı. Backend’i çalıştırıp bağlantıyı yenileyin.</p>}
     {route.path === paths.scrapeBoxScores && <BoxScoreScrapePage {...props} activeJob={activeJob} />}
     {route.path === paths.scrapeDepthCharts && <DepthChartScrapePage {...props} activeJob={activeJob} />}
-    {route.path === paths.reviews && <DataReviews {...props} draftCache={draftCache.current} onChanged={() => {}} />}
+    {route.path === paths.reviews && <ReviewPage {...props} draftCache={draftCache.current} sourceDraftCache={sourceDraftCache.current} onChanged={() => {}} />}
     {route.path === paths.boxScores && <BoxScoreListPage {...props} />}
     {route.path === paths.depthCharts && <DepthChartListPage {...props} />}
     {depthDetail && <DepthChartDetailPage {...props} draftCache={layoutDraftCache.current} />}
-    <footer className="app-footer">Yalnızca normal sezon · Basketball Reference</footer>
+    <footer className="app-footer">Yalnızca normal sezon · Basketball Reference / NBA.com</footer>
   </main>;
 }

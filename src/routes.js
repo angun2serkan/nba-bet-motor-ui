@@ -7,12 +7,12 @@ const common = { seasonEndYear: '', team: '', page: 1, pageSize: 25 };
 const definitions = {
   [paths.scrapeBoxScores]: { runId: null },
   [paths.scrapeDepthCharts]: { runId: null },
-  [paths.reviews]: { ...common, fromDate: '', toDate: '', status: '', reviewId: null },
-  [paths.boxScores]: { ...common, fromDate: '', toDate: '', dataStatus: '', reviewStatus: '', gameId: null, scopeNo: 0 },
+  [paths.reviews]: { ...common, fromDate: '', toDate: '', status: '', reviewId: null, tab: '', importId: null, importStatus: '', importPage: 1, importPageSize: 25 },
+  [paths.boxScores]: { ...common, fromDate: '', toDate: '', dataStatus: '', reviewStatus: '', provider: '', gameId: null, scopeNo: 0, sourceImportId: null },
   [paths.depthCharts]: { ...common, state: '' },
   [paths.depthChartDetail]: { ...common, state: '', teamSeasonId: null, versionId: null },
 };
-const statuses = { status: ['pending', 'draft', 'approved'], dataStatus: ['available', 'partial', 'missing'], reviewStatus: ['none', 'pending', 'draft', 'approved'], state: ['saved', 'missing', 'failed'] };
+const statuses = { status: ['pending', 'draft', 'approved'], dataStatus: ['available', 'partial', 'missing'], reviewStatus: ['none', 'pending', 'draft', 'approved'], state: ['saved', 'missing', 'failed'], provider: ['basketball_reference', 'nba'], tab: ['source-imports'], importStatus: ['pending_identity', 'conflict', 'published', 'matched'] };
 function positive(value, fallback, max = Number.MAX_SAFE_INTEGER) {
   const parsed = Number(value);
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= max ? parsed : fallback;
@@ -22,8 +22,8 @@ export function normalizeQuery(path, values = {}) {
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
     const value = values[key];
     if (value == null || value === '') return [key, fallback];
-    if (key === 'page') return [key, positive(value, 1, 100000)];
-    if (key === 'pageSize') return [key, [25, 50, 100].includes(Number(value)) ? Number(value) : 25];
+    if (key === 'page' || key === 'importPage') return [key, positive(value, 1, 100000)];
+    if (key === 'pageSize' || key === 'importPageSize') return [key, [25, 50, 100].includes(Number(value)) ? Number(value) : 25];
     if (key === 'seasonEndYear') return [key, positive(value, '', 9999) >= 1947 ? String(Number(value)) : ''];
     if (key === 'scopeNo') return [key, Number(value) === 0 ? 0 : positive(value, 0, 99)];
     if (key.endsWith('Id')) return [key, positive(value, null)];

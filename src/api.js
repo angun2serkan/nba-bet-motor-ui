@@ -30,7 +30,7 @@ export function createApi(baseUrl = '') {
         503: 'Backend veya veritabanı henüz hazır değil. Biraz sonra tekrar deneyin.',
       };
       const validation = Object.values(data?.errors || {}).flat().join(' ');
-      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout'].includes(data?.title) ? data.detail : '';
+      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import'].includes(data?.title) ? data.detail : '';
       throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status, data);
     }
     if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
@@ -40,6 +40,10 @@ export function createApi(baseUrl = '') {
     boxScores: (filters, signal) => request(`/api/box-scores?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     boxScoreFilterOptions: (filters = {}, signal) => request(`/api/box-scores/filter-options?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     reviewFilterOptions: (filters = {}, signal) => request(`/api/data-reviews/filter-options?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    sourceImports: (filters, signal) => request(`/api/source-imports?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    sourceImport: (id, signal) => request(`/api/source-imports/${encodeURIComponent(id)}`, { signal }),
+    resolveSourceImport: (id, body) => request(`/api/source-imports/${encodeURIComponent(id)}/resolve`, { method: 'POST', body }),
+    gameSources: (id, signal) => request(`/api/games/${encodeURIComponent(id)}/sources`, { signal }),
     async health(signal) {
       try {
         const response = await fetch(`${base}/health/database`, { signal });

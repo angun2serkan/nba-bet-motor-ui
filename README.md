@@ -167,3 +167,25 @@ Hareketler, kopyalama ve silme önce taslağı değiştirir. **Kaydet** backend'
 Yeniden scrape manuel yerleşimi ezmez. Kaynak güncellenmişse açıklama görünür. Başka sekme veya kaynak güncellemesiyle sürüm çakışırsa taslak korunur; güncel kayıt yüklenip yerel değişiklikler kontrol edilmelidir. Geçmiş kaynak sürümleri salt okunur isim kartları olarak açılır.
 
 Bu özellik için backend'de **AddDepthChartLayouts** migration'ı ve güncel API gerekir. Ek npm bağımlılığı yoktur. Yerel mock API'de `{ "depthLayoutSourceVersion": 3 }` kontrolü, manuel düzen korunurken yeni kaynak senaryosunu üretir.
+
+## İkinci box-score kaynağı: NBA.com
+
+**Scrape → Box-Scores → Kaynak** alanında Basketball Reference varsayılandır. BRef tek gün ve tarih aralığı davranışı korunur. **NBA.com · Tek maç** seçildiğinde sezon ve tamamlanmış normal sezon maçının box-score URL’si girilir. NBA için bu sürüm yalnız tek maç URL’sini destekler; günlük takvim ve tarih aralığı keşfi bulunmaz.
+
+Örnek istek: `POST /api/scraping/runs` için `{ "provider": "nba", "sourceGameUrl": "https://www.nba.com/game/cle-vs-phi-0022600006/box-score", "seasonEndYear": 2027, "mode": "manual" }`. Çalışma geçmişinde kaynak görünür; yeniden deneme orijinal çalışmanın kaynağını kullanır. BRef, NBA ve depth işleri aynı global iş slotunu paylaşır. Kaynak HTTP 403 döndürürse UI bunu açık hata olarak gösterir; sahte başarı veya boş istatistik kaydı üretilmez. NBA sayfasına başka bir tarayıcıda erişilebilmesi backend erişiminin de başarılı olacağını garanti etmez.
+
+Tarih filtreleri **NBA maç günü** içindir; Türkiye’de maçın gece yarısından sonraya denk gelmesi bu tarihi değiştirmez. NBA kaynak detayında varsa başlangıç zamanı ayrıca `Europe/Istanbul` saat diliminde gösterilir.
+
+**List → Box-Scores** aynı kanonik maçı tek satırda gösterir. Kaynak rozetleri ve **Kaynak kaydı** filtresi o kaynaktan kayıt bulunmasını belirtir; kullanılan istatistiklerin kaynağını değiştirmez. Maç detayının altındaki **Maçın kaynak kayıtları** NBA’nin saklanan değerlerini salt okunur açar ve Review kaydına bağlar. NBA v1 kaynak görünümünde maç toplamı temel istatistikleri ile dönem skorları vardır; dönem box-score ve gelişmiş istatistikler varmış gibi doldurulmaz. Eksik/geçersiz alan `—`, gerçek sıfır `0` gösterilir. Doğrulanmamış takım TOV toplamı da boş değer ve kaynak uyarısıyla korunur.
+
+**List → Review → NBA kaynak kayıtları** kimlik eşleştirmelerini ve kaynak farklarını yönetir:
+
+- `pending_identity`: takım/sezon veya franchise ve her NBA oyuncusu için açık seçim gerekir. **Yeni oyuncu oluştur** ayrı kanonik oyuncu oluşturur. **Tek adaylı önerileri uygula** yalnız insan tarafından basıldığında seçimleri doldurur; otomatik göndermez.
+- `conflict`: mevcut kullanılan değer ile gelen NBA değeri yan yana gösterilir. Eşleştirmeler ve gerekçe kaydedildikten sonra farklar yeniden kontrol edilir. NBA değerlerini yayımlama ayrı, başlangıçta kapalı onay kutusudur. Onaylı manuel düzeltme varsa bu seçenek kapalıdır; mevcut onaylı istatistikler korunur.
+- `published` / `matched`: kaynak yayımlanmış veya mevcut veriyle eşleşmiştir. Kimlikler değiştirilmez. Boş BRef oyuncu kimliği isteğe bağlı açık giriş ve gerekçeyle eklenebilir; terminal kayıtta bu işlem maç istatistiklerini yeniden yayımlamaz. İsimden BRef kimliği tahmin edilmez; başka oyuncuya ait kimliği backend reddeder.
+
+Kaydedilmemiş eşleştirmeler, gerekçe ve mevcut Review taslakları sekmeler/sayfalar arasında bellekte korunur; sekme kapanışında uyarı verilir. Sürüm çakışmasında yerel seçimler korunur; güncel kaydı yüklemek açık seçim gerektirir. Kalıcı kayıt için formdaki kaydetme/onay düğmesini kullanın. Kaynak kayıtları API uçları: `GET /api/source-imports`, `GET /api/source-imports/{id}`, `POST /api/source-imports/{id}/resolve`, `GET /api/games/{id}/sources`.
+
+Kaynak veya DB kullanmadan tarayıcı doğrulaması için mock API’yi yeniden başlatıp `POST /__test` gövdesi `{ "scenario": "nba" }` gönderin. Sentetik #101 eşleştirme, #102 kaynak farkı, #103 onaylı manuel veri koruması senaryolarıdır. Mock maç URL’si `https://www.nba.com/game/hou-vs-okc-0022500001/box-score`, sezon 2025–26’dır. `{ "sourceImportChange": 101 }` sürüm çakışmasını; `{ "scenario": "nba-blocked" }` sonrasında NBA çekimi başlatılması HTTP 403 ve kaynak kaydı oluşturmama davranışını doğrular.
+
+`nba-blocked` yeniden denendiğinde 403 sürer ve maç takip satırı oluşturulmaz. Kaynak erişiminin düzeldiğini taklit etmek için geçmişi silmeden `{ "nbaAccessRecovered": true }` gönderin; bundan sonraki açık yeniden deneme yeni kaynak yanıtını ve kimlik eşleştirmesi bekleyen kaydı oluşturur. Eski çalışmanın 403 yanıtı kendi geçmişinde kalır.

@@ -6,7 +6,7 @@ import { scrapeRequest, minutes, number, percent, ratio, madeAttempted, date, ca
 const selection = { seasonEndYear: 2026, mode: 'daily', fromDate: '2025-10-21', toDate: '2025-11-02' };
 
 test('daily request uses exactly one source-calendar date', () => {
-  assert.deepEqual(scrapeRequest(selection), { seasonEndYear: 2026, mode: 'daily', fromDate: '2025-10-21', toDate: '2025-10-21' });
+  assert.deepEqual(scrapeRequest(selection), { provider: 'basketball_reference', seasonEndYear: 2026, mode: 'daily', fromDate: '2025-10-21', toDate: '2025-10-21' });
 });
 test('historical request retains the chosen date interval', () => {
   assert.equal(scrapeRequest({ ...selection, mode: 'historical' }).toDate, '2025-11-02');

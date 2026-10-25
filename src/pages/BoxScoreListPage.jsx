@@ -4,11 +4,13 @@ import { reviewLabels } from '../reviews.js';
 import { paths } from '../routes.js';
 import GameDetails from '../components/GameDetails.jsx';
 import Pagination from '../components/Pagination.jsx';
+import GameSources from '../components/GameSources.jsx';
+import { providerLabels } from '../sourceImports.js';
 
 const dataLabels = { available: 'Veri var', partial: 'Kısmi veri', missing: 'Veri yok' };
 export default function BoxScoreListPage({ api, connected, query, onQueryChange, onNavigate }) {
-  const { seasonEndYear, team, fromDate, toDate, dataStatus, reviewStatus, page, pageSize, gameId, scopeNo } = query;
-  const listQuery = useMemo(() => ({ seasonEndYear, team, fromDate, toDate, dataStatus, reviewStatus, page, pageSize }), [seasonEndYear, team, fromDate, toDate, dataStatus, reviewStatus, page, pageSize]);
+  const { seasonEndYear, team, fromDate, toDate, dataStatus, reviewStatus, provider, page, pageSize, gameId, scopeNo, sourceImportId } = query;
+  const listQuery = useMemo(() => ({ seasonEndYear, team, fromDate, toDate, dataStatus, reviewStatus, provider, page, pageSize }), [seasonEndYear, team, fromDate, toDate, dataStatus, reviewStatus, provider, page, pageSize]);
   const [filters, setFilters] = useState(listQuery);
   const [data, setData] = useState(null);
   const [options, setOptions] = useState({ seasons: [], teams: [] });
@@ -59,12 +61,13 @@ export default function BoxScoreListPage({ api, connected, query, onQueryChange,
   return <>
     <section className="panel" aria-labelledby="box-scores-title" aria-busy={loading}>
       <div className="section-heading"><div><h2 id="box-scores-title">Box-Scores</h2><p className="muted small">Her satır bir normal sezon maçı. Veri durumu, kullanılan maç toplamı takım istatistiklerini gösterir; inceleme durumu ayrıca belirtilir.</p></div><button className="text-button" disabled={loading || !connected} onClick={() => setRevision(value => value + 1)}>Listeyi yenile</button></div>
-      <form className="review-filters" onSubmit={event => { event.preventDefault(); if (filters.fromDate && filters.toDate && filters.fromDate > filters.toDate) { setError('Başlangıç tarihi bitiş tarihinden sonra olamaz.'); return; } onQueryChange({ ...filters, page: 1, gameId: null, scopeNo: 0 }); }}>
+      <form className="review-filters" onSubmit={event => { event.preventDefault(); if (filters.fromDate && filters.toDate && filters.fromDate > filters.toDate) { setError('Başlangıç tarihi bitiş tarihinden sonra olamaz.'); return; } onQueryChange({ ...filters, page: 1, gameId: null, scopeNo: 0, sourceImportId: null }); }}>
         <label>Sezon<select value={filters.seasonEndYear} onChange={event => change('seasonEndYear', event.target.value)}><option value="">Tümü</option>{seasonEndYear && !options.seasons.some(row => String(row.seasonEndYear) === seasonEndYear) && <option value={seasonEndYear}>{season(seasonEndYear)}</option>}{options.seasons.map(row => <option key={row.seasonEndYear} value={row.seasonEndYear}>{row.label || season(row.seasonEndYear)}</option>)}</select></label>
         <label>Takım<input type="search" maxLength={100} list="box-score-teams" value={filters.team} onChange={event => change('team', event.target.value)} placeholder="Takım adı veya kodu" /></label>
         <datalist id="box-score-teams">{teamOptions.map(row => <option key={row.brefCode} value={row.brefCode}>{row.name}</option>)}</datalist>
-        <label>Başlangıç<input type="date" value={filters.fromDate} onChange={event => change('fromDate', event.target.value)} /></label>
-        <label>Bitiş<input type="date" min={filters.fromDate || undefined} value={filters.toDate} onChange={event => change('toDate', event.target.value)} /></label>
+        <label>Başlangıç · NBA maç günü<input type="date" value={filters.fromDate} onChange={event => change('fromDate', event.target.value)} /></label>
+        <label>Bitiş · NBA maç günü<input type="date" min={filters.fromDate || undefined} value={filters.toDate} onChange={event => change('toDate', event.target.value)} /></label>
+        <label>Kaynak kaydı<select value={filters.provider} onChange={event => change('provider', event.target.value)}><option value="">Tümü</option>{Object.entries(providerLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>Veri durumu<select value={filters.dataStatus} onChange={event => change('dataStatus', event.target.value)}><option value="">Tümü</option>{Object.entries(dataLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <label>İnceleme<select value={filters.reviewStatus} onChange={event => change('reviewStatus', event.target.value)}><option value="">Tümü</option><option value="none">İnceleme yok</option>{['pending', 'draft', 'approved'].map(value => <option key={value} value={value}>{reviewLabels[value]}</option>)}</select></label>
         <button className="secondary-button" disabled={!connected}>Filtrele</button>
@@ -72,16 +75,18 @@ export default function BoxScoreListPage({ api, connected, query, onQueryChange,
       </form>
       {optionsError && <p className="notice warning filter-options-error" role="alert">Filtre seçenekleri yüklenemedi. {optionsError}</p>}
       {error && <p className="notice danger" role="alert">{error}</p>}
-      {data?.items.length > 0 && <div className="table-scroll"><table className="games-table" aria-label="Box-score maçları"><thead><tr><th>Sezon</th><th>Tarih</th><th>Deplasman</th><th className="center">Skor</th><th>Ev sahibi</th><th>Veri</th><th>İnceleme</th><th></th></tr></thead><tbody>{data.items.map(row => <tr key={row.gameId} className={gameId === row.gameId ? 'selected-row' : ''}>
+      <p className="muted small">Kaynak filtresi, o kaynaktan kaydı bulunan maçları seçer. Kullanılan istatistiklerin kaynağını değiştirmez; aynı maç iki kaynakta da bulunsa tek satırdır.</p>
+      {data?.items.length > 0 && <div className="table-scroll"><table className="games-table" aria-label="Box-score maçları"><thead><tr><th>Sezon</th><th>NBA maç günü</th><th>Deplasman</th><th className="center">Skor</th><th>Ev sahibi</th><th>Veri</th><th>Kaynaklar</th><th>İnceleme</th><th></th></tr></thead><tbody>{data.items.map(row => <tr key={row.gameId} className={gameId === row.gameId ? 'selected-row' : ''}>
         <td>{season(row.seasonEndYear)}</td><td>{date(row.gameDate)}</td><td>{row.awayTeam || '—'} <small className="muted">{row.awayBrefCode}</small></td><td className="center score">{row.awayScore ?? '—'} – {row.homeScore ?? '—'}</td><td>{row.homeTeam || '—'} <small className="muted">{row.homeBrefCode}</small></td>
         <td><span className={`badge ${row.dataStatus === 'available' ? 'success' : row.dataStatus === 'partial' ? 'warning' : 'neutral'}`}>{dataLabels[row.dataStatus]}</span></td>
+        <td><span className="source-badges">{(row.sources || []).map(source => <span key={source} className="badge neutral">{providerLabels[source] || source}</span>)}{!row.sources?.length && '—'}</span></td>
         <td>{row.reviewId ? <button className="text-button" onClick={() => onNavigate(paths.reviews, { reviewId: row.reviewId })}>{reviewLabels[row.reviewStatus] || row.reviewStatus}</button> : '—'}</td>
-        <td><button className="small-button" aria-pressed={gameId === row.gameId} aria-label={`${row.awayTeam} ve ${row.homeTeam} maçını göster`} onClick={() => onQueryChange({ gameId: row.gameId, scopeNo: 0 })}>Göster</button></td>
+        <td><button className="small-button" aria-pressed={gameId === row.gameId} aria-label={`${row.awayTeam} ve ${row.homeTeam} maçını göster`} onClick={() => onQueryChange({ gameId: row.gameId, scopeNo: 0, sourceImportId: null })}>Göster</button></td>
       </tr>)}</tbody></table></div>}
       {loading && <p className="empty" role="status">Maçlar yükleniyor…</p>}
       {!loading && data?.items.length === 0 && <p className="empty">Bu filtrelerde maç kaydı yok.</p>}
       <Pagination data={data} loading={loading} onPage={page => onQueryChange({ page })} onPageSize={pageSize => onQueryChange({ pageSize, page: 1 })} />
     </section>
-    {gameId && <><button className="text-button" onClick={() => onQueryChange({ gameId: null, scopeNo: 0 })}>Maç detayını kapat</button><GameDetails game={selected} detail={detail} scopes={detail?.scopes || []} scopeNo={scopeNo} onScope={scopeNo => onQueryChange({ scopeNo })} loading={detailLoading} error={detailError} onOpenReview={reviewId => onNavigate(paths.reviews, { reviewId })} /></>}
+    {gameId && <><button className="text-button" onClick={() => onQueryChange({ gameId: null, scopeNo: 0, sourceImportId: null })}>Maç detayını kapat</button><GameDetails game={selected} detail={detail} scopes={detail?.scopes || []} scopeNo={scopeNo} onScope={scopeNo => onQueryChange({ scopeNo })} loading={detailLoading} error={detailError} onOpenReview={reviewId => onNavigate(paths.reviews, { reviewId })} /><GameSources api={api} connected={connected} gameId={gameId} sourceImportId={sourceImportId} onSourceChange={sourceImportId => onQueryChange({ sourceImportId })} onNavigate={onNavigate} /></>}
   </>;
 }

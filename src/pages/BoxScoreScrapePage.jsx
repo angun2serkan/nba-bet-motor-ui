@@ -4,11 +4,12 @@ import { paths } from '../routes.js';
 import ScrapeForm from '../components/ScrapeForm.jsx';
 import RunStatus from '../components/RunStatus.jsx';
 import RunGames from '../components/RunGames.jsx';
+import { canRetryNbaRun, providerLabel } from '../sourceImports.js';
 
-const defaults = { seasonEndYear: 2026, mode: 'daily', fromDate: '2025-10-21', toDate: '2025-10-21' };
+const defaults = { provider: 'basketball_reference', sourceGameUrl: '', seasonEndYear: 2026, mode: 'daily', fromDate: '2025-10-21', toDate: '2025-10-21' };
 const readSaved = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Optional persistence. */ } };
-function initialSelection() { const saved = readSaved('nba-selection'); try { scrapeRequest(saved); return saved; } catch { return defaults; } }
+function initialSelection() { const saved = readSaved('nba-selection'); try { scrapeRequest(saved); return { ...defaults, ...saved }; } catch { return defaults; } }
 export default function BoxScoreScrapePage({ api, connected, activeJob, query, onQueryChange, onNavigate }) {
   const [selection, setSelection] = useState(initialSelection);
   const [recentRuns, setRecentRuns] = useState([]);
@@ -89,7 +90,7 @@ export default function BoxScoreScrapePage({ api, connected, activeJob, query, o
     finally { if (mounted.current) setRetrying(false); }
   }
   function browse() {
-    try { const request = scrapeRequest(selection); onNavigate(paths.boxScores, { seasonEndYear: request.seasonEndYear, fromDate: request.fromDate, toDate: request.toDate }); }
+    try { const request = scrapeRequest(selection); onNavigate(paths.boxScores, { seasonEndYear: request.seasonEndYear, provider: request.provider, fromDate: request.fromDate, toDate: request.toDate }); }
     catch (error) { setActionError(error.message); }
   }
   const active = starting || retrying || run?.status === 'running';
@@ -99,12 +100,13 @@ export default function BoxScoreScrapePage({ api, connected, activeJob, query, o
     {actionError && <p className="notice danger" role="alert">{actionError}</p>}
     {recentRuns.length > 0 && <label className="run-history">Çalışma geçmişi<select value={query.runId || ''} disabled={starting || retrying} onChange={event => chooseRun(Number(event.target.value))}>
       {query.runId && !recentRuns.some(row => row.runId === query.runId) && <option value={query.runId}>#{query.runId}</option>}
-      {recentRuns.map(row => <option key={row.runId} value={row.runId}>#{row.runId} · {row.seasonEndYear ? season(row.seasonEndYear) : 'Önceki çalışma'} · {date(row.startedAt?.slice(0, 10))}</option>)}
+      {recentRuns.map(row => <option key={row.runId} value={row.runId}>#{row.runId} · {providerLabel(row.provider)} · {row.seasonEndYear ? season(row.seasonEndYear) : 'Önceki çalışma'} · {date(row.startedAt?.slice(0, 10))}</option>)}
     </select></label>}
     {runError && !run && <p className="notice danger" role="alert">{runError}</p>}
     <RunStatus run={run} sources={sources} error={runError} cancelling={cancelling} onCancel={cancel} />
+    {!active && canRetryNbaRun(run) && <div className="notice warning"><p>NBA sayfası okunamadığında maç takip satırı oluşmayabilir. Yeniden deneme aynı kaynağı ve maç URL’sini kullanır. HTTP 403 sürüyorsa backend’in NBA erişimi düzeltilmelidir.</p><button className="secondary-button" disabled={!connected || activeJob.blocked} onClick={() => retry()}>NBA sayfasını yeniden dene</button></div>}
     {run && <RunGames api={api} run={run} active={activeJob.blocked} retrying={retrying} onRetry={retry}
       onSelectGame={game => { if (game?.gameId) onNavigate(paths.boxScores, { seasonEndYear: run.seasonEndYear, gameId: game.gameId }); }}
-      onOpenReviews={() => onNavigate(paths.reviews, { seasonEndYear: run.seasonEndYear })} />}
+      onOpenReviews={() => onNavigate(paths.reviews, { seasonEndYear: run.seasonEndYear, tab: run.provider === 'nba' ? 'source-imports' : '' })} />}
   </>;
 }
