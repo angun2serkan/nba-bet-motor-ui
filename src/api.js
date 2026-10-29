@@ -30,13 +30,33 @@ export function createApi(baseUrl = '') {
         503: 'Backend veya veritabanı henüz hazır değil. Biraz sonra tekrar deneyin.',
       };
       const validation = Object.values(data?.errors || {}).flat().join(' ');
-      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import', 'Invalid ESPN depth identities', 'ESPN depth identities changed'].includes(data?.title) ? data.detail : '';
+      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import', 'Invalid ESPN depth identities', 'ESPN depth identities changed'].includes(data?.title) || path.startsWith('/api/player-cards/') ? data?.detail : '';
       throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status, data);
     }
     if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
     return data;
   }
   return {
+    annualCardOptions: signal => request('/api/player-cards/annual-options', { signal }),
+    previewAnnualCards: (seasonEndYear, signal) => request(`/api/player-cards/annual-jobs/preview?${new URLSearchParams({ seasonEndYear })}`, { signal }),
+    annualCardJobs: signal => request('/api/player-cards/annual-jobs?limit=25', { signal }),
+    annualCardJob: (id, signal) => request(`/api/player-cards/annual-jobs/${encodeURIComponent(id)}`, { signal }),
+    startAnnualCards: body => request('/api/player-cards/annual-jobs', { method: 'POST', body }),
+    cancelAnnualCards: id => request(`/api/player-cards/annual-jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+    retryAnnualCards: (id, idempotencyKey) => request(`/api/player-cards/annual-jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: { idempotencyKey } }),
+    annualCardBatches: (seasonEndYear, signal) => request(`/api/player-cards/annual-batches?${new URLSearchParams({ seasonEndYear, limit: 50 })}`, { signal }),
+    annualCardBatchPlayers: (id, page, pageSize, signal) => request(`/api/player-cards/annual-batches/${encodeURIComponent(id)}/players?${new URLSearchParams({ page, pageSize })}`, { signal }),
+    annualCard: (id, signal) => request(`/api/player-cards/annual-cards/${encodeURIComponent(id)}`, { signal }),
+    dailyCardOptions: signal => request('/api/player-cards/daily-options', { signal }),
+    previewDailyCards: (filters, signal) => request(`/api/player-cards/daily-jobs/preview?${new URLSearchParams(filters)}`, { signal }),
+    dailyCardJobs: signal => request('/api/player-cards/daily-jobs?limit=25', { signal }),
+    dailyCardJob: (id, signal) => request(`/api/player-cards/daily-jobs/${encodeURIComponent(id)}`, { signal }),
+    startDailyCards: body => request('/api/player-cards/daily-jobs', { method: 'POST', body }),
+    cancelDailyCards: id => request(`/api/player-cards/daily-jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+    retryDailyCards: (id, idempotencyKey) => request(`/api/player-cards/daily-jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: { idempotencyKey } }),
+    dailyCardBatches: (filters, signal) => request(`/api/player-cards/daily-batches?${new URLSearchParams(Object.entries({ ...filters, limit: 50 }).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    dailyCardBatchPlayers: (id, page, pageSize, signal) => request(`/api/player-cards/daily-batches/${encodeURIComponent(id)}/players?${new URLSearchParams({ page, pageSize })}`, { signal }),
+    dailyCardState: (id, signal) => request(`/api/player-cards/daily-states/${encodeURIComponent(id)}`, { signal }),
     players: (filters = {}, signal) => request(`/api/players?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     playerSeason: (playerId, seasonEndYear, filters = {}, signal) => request(`/api/players/${encodeURIComponent(playerId)}/seasons/${encodeURIComponent(seasonEndYear)}?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 10, ...(filters.teamSeasonId ? { teamSeasonId: filters.teamSeasonId } : {}) })}`, { signal }),
     teams: signal => request('/api/teams', { signal }),

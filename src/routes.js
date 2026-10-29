@@ -4,11 +4,15 @@ export const paths = {
   depthChartDetail: '/list/depth-charts/detail',
   teams: '/teams', teamDetail: '/teams/detail', gameDetail: '/games/detail',
   players: '/players', playerDetail: '/players/detail',
+  dailyCards: '/player-cards/daily',
+  annualCards: '/player-cards/annual',
 };
 const common = { seasonEndYear: '', team: '', page: 1, pageSize: 25 };
 const definitions = {
   [paths.teams]: {},
   [paths.players]: { seasonEndYear: '', search: '', teamSeasonId: null, page: 1, pageSize: 25 },
+  [paths.dailyCards]: { seasonEndYear: '', fromDate: '', toDate: '', asOfDateExclusive: '', annualPublicationId: null, jobId: null, publicationId: null, stateId: null, page: 1, pageSize: 25 },
+  [paths.annualCards]: { seasonEndYear: '', jobId: null, publicationId: null, cardId: null, page: 1, pageSize: 25 },
   [paths.playerDetail]: { playerId: null, seasonEndYear: '', teamSeasonId: null, page: 1, pageSize: 10, returnTo: '' },
   [paths.teamDetail]: { franchiseId: null, seasonEndYear: '', page: 1, pageSize: 5, versionId: null },
   [paths.gameDetail]: { gameId: null, scopeNo: 0, sourceImportId: null, franchiseId: null, seasonEndYear: '', page: 1, pageSize: 5, versionId: null, returnTo: '' },
@@ -40,7 +44,7 @@ export function normalizeQuery(path, values = {}, depth = 0) {
     if (key === 'returnTo') return [key, depth < 3 ? normalizeReturnTo(value, depth + 1) : ''];
     if (key === 'search') return [key, String(value).trim().slice(0, 100)];
     if (key === 'team') return [key, String(value).trim().slice(0, 100)];
-    if (key.endsWith('Date')) {
+    if (key.endsWith('Date') || key === 'asOfDateExclusive') {
       const parsed = new Date(`${value}T12:00:00Z`);
       return [key, /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : ''];
     }
@@ -49,7 +53,7 @@ export function normalizeQuery(path, values = {}, depth = 0) {
 }
 export function parseRoute(hash = '') {
   const [requested, search = ''] = hash.replace(/^#/, '').split('?');
-  let path = Object.hasOwn(definitions, requested) ? requested : paths.scrapeBoxScores;
+  let path = requested === '/player-cards' ? paths.annualCards : Object.hasOwn(definitions, requested) ? requested : paths.scrapeBoxScores;
   const values = Object.fromEntries(new URLSearchParams(search));
   // Preserve old bookmarked detail links and their complete list return context.
   if (path === paths.depthCharts && positive(values.teamSeasonId, null) != null) path = paths.depthChartDetail;

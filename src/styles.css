@@ -350,3 +350,35 @@ a:focus-visible { outline: 3px solid #ffc49c; outline-offset: 3px; }
 @media (max-width: 1350px) { .player-metric-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } .player-metric-grid-extra { grid-template-columns: repeat(3, minmax(0, 150px)); } }
 @media (max-width: 800px) { #player-title { scroll-margin-top: 100px; } .player-metric-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .player-metric strong { font-size: 25px; } }
 @media (max-width: 550px) { .player-heading .section-heading, .players-page .section-heading, .player-season-content .section-heading { flex-wrap: wrap; align-items: flex-start; } .player-heading h2 { font-size: 23px; } .player-season-controls { gap: 14px; } .player-season-controls label { flex: 1 1 135px; width: auto; } .player-metric { padding: 11px 9px; } .player-metric-grid { gap: 7px; } .player-metric strong { font-size: 23px; } }
+
+/* Daily player-card work is separate from the source-import coordinator. */
+.player-card-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; }
+.player-card-tabs a { display: grid; gap: 5px; padding: 16px 18px; color: #526278; background: #fff; border: 1px solid #dce3eb; border-radius: 9px; text-decoration: none; }
+.player-card-tabs a[aria-current="page"] { color: #91431e; border-color: #dfaa8d; background: #fff5ec; }
+.player-card-tabs strong { font-size: 14px; }
+.player-card-tabs span { font-size: 12px; color: #758094; }
+.annual-card-season-selection { display: flex; align-items: end; flex-wrap: wrap; gap: 20px; }
+.annual-card-season-selection > label { width: 300px; max-width: 100%; }
+.annual-existing-summary { display: grid; gap: 7px; padding-bottom: 7px; }
+.annual-existing-summary strong { font-size: 14px; }
+.annual-existing-summary .text-button { text-align: left; }
+.annual-card-detail .scope-buttons { margin-bottom: 12px; }
+.daily-cards-page > .section-heading { align-items: flex-start; }
+.daily-cards-page .panel > .muted { margin-top: 8px; }
+.daily-cards-page .run-history { margin-top: 16px; }
+.daily-cards-page .run-history select { width: auto; flex: 1 1 420px; }
+.daily-cards-page .section-heading h3 { margin: 0; }
+.daily-preview-ready { color: #1c754b; background: #f1faf4; border-color: #c5e7d2; }
+.daily-cards-page .notice p { margin-top: 5px; }
+.daily-job-days { max-height: 440px; overflow-y: auto; margin-top: 16px; }
+.daily-card-view-controls { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; margin-top: 16px; margin-bottom: 16px; }
+.daily-card-view-controls .scope-buttons { margin: 0; padding: 0; border: 0; }
+.daily-card-view-controls label { display: grid; gap: 5px; width: 300px; max-width: 100%; }
+.daily-card-state .table-scroll { margin-top: 12px; }
+.daily-comparisons { max-height: 440px; overflow-y: auto; }
+.daily-card-state details { margin-top: 12px; }
+.daily-card-state details ul { padding-left: 20px; overflow-wrap: anywhere; }
+.daily-cards-page .status-actions { flex-wrap: wrap; justify-content: flex-end; }
+.daily-cards-page .field { min-width: 0; }
+@media (max-width: 650px) { .daily-cards-page .section-heading { flex-wrap: wrap; align-items: flex-start; } .daily-cards-page .status-actions { justify-content: flex-start; } .daily-cards-page .metrics { grid-template-columns: repeat(2, 1fr); } .daily-cards-page .metrics > div:nth-child(2) { border-right: 0; } .daily-cards-page .run-history select { flex-basis: 100%; width: 100%; } }
+@media (max-width: 550px) { .player-card-tabs { grid-template-columns: minmax(0, 1fr); gap: 9px; } .player-card-tabs a { padding: 12px 14px; } .annual-card-season-selection > label { width: 100%; } }

@@ -226,3 +226,41 @@ Depth chart ve kullanılan box-score tablolarındaki kanonik oyuncu isimleri pro
 API: `GET /api/players?search=...&seasonEndYear=2027&teamSeasonId=...&page=1&pageSize=25` ve ortak profil endpoint’i. Mevcut DB yapısı kullanılır; bu UI için ayrıca migration gerekmez.
 
 Temsilî tarayıcı kontrolü: yerel mock API’ye `POST /__test` gövdesi `{ "scenario": "players" }` gönderin. `#/players` 35 tekil oyuncuyu iki sayfada gösterir; #1 sezon içinde iki takımda görünür, DNP/inactive ve eksik istatistiği vardır; #2 yalnız depth chart oyuncusudur; #3 gerçek sıfır dakika/istatistik ile sıfır şut denemesini gösterir. #1 profilinin son 5/10 özeti sayfa değişiminde sabit kalır. `{ "scenario": "players-delayed" }` 2025–26 yanıtını geciktirir; hızlıca 2026–27’ye dönüldüğünde eski yanıt yeni seçimi değiştiremez. Fixture verileri sentetiktir ve gerçek DB’ye yazılmaz.
+
+## Oyuncu kartları: iki ayrı akış
+
+Sol menüde **Oyuncu kartları**, ilk girişte **1. Sabit sezon kartları** (`#/player-cards/annual`) akışını açar. `#/player-cards` aynı ekrana yönlenir. Üstteki ikinci bağlantı **2. Günlük sezon içi veriler** (`#/player-cards/daily`) akışıdır; mevcut günlük deep link'leri korunur. İki sayfa kendi sezon/iş/yayın/kart ve sayfalama seçimini ayrı tutar.
+
+### Sabit sezon kartlarını hazırlama
+
+Bu akış yalnız seçtiğiniz tamamlanmış sezonun verilerini kullanır; **önceki sezonun sabit kartını istemez**. Örneğin arşivin ilk sezonu 2022–23 ise kendi maçlarıyla 2022–23 kartlarını oluşturabilir, ardından 2023–24 günlük durumlarında bunları referans seçebilirsiniz.
+
+1. **Kartların sezonu** alanından sezonu seçin. Mevcut yayımlanmış kart sayısı ve son yayın gösterilir. **Mevcut yayını incele**, yeni üretim başlatmadan eski kartları açar. Devam eden sezon listelenir fakat kapsam kontrolü ve sabit üretim kapalıdır.
+2. **Kapsamı kontrol et** salt okunur sezon kapanışı/kaynak doğrulamasıdır. Kaynak eksikse açıklama gösterilir; hazır kapsam aynı seçime ait olmadan Başlat açılmaz.
+3. **Sabit kart üretimini başlat** yalnız açık kullanıcı tıklamasıyla `{ seasonEndYear, idempotencyKey }` gönderir. Önceki sezon yayını veya günlük kayıt gönderilmez. Çalışma geçmişinde kaynak hazırlığı (`capturing` dahil etkin iş takibi), oyuncu hedef/başarı/hata sayıları ve yayın sonucu izlenir; durdurma ve hazır frozen girdilerle yeniden deneme desteklenir.
+4. Yayından **Oyuncuları göster** ile 25/50/100 oyunculuk listeyi, **Sabit kartı incele** ile H1/H2 toplam/maç başı değerleri, geçerli/eksik gözlem sayıları, ham FT/2P/3P isabetleri, rol ve kapsam açıklamalarını açın. Sabit kartta günlük isabet dengelemesi uygulanmaz; kartın yüzdesi sonraki sezonun günlük dengelemesine referans olur.
+5. Tamamlanan çalışmadaki bağlantı sonraki sezonun günlük ekranına, ilgili sabit yayın seçili olarak geçer. Kaynak düzeltmesi yeni sürüm olarak üretilebilir; eski yayın/kartlar silinmez.
+
+API tabanı `/api/player-cards`: `GET annual-options`, `GET annual-jobs/preview?seasonEndYear=...`, `POST annual-jobs`, `GET annual-jobs`, `GET annual-jobs/{id}`, `POST annual-jobs/{id}/cancel`, `POST annual-jobs/{id}/retry`, `GET annual-batches?seasonEndYear=...`, `GET annual-batches/{publicationId}/players`, `GET annual-cards/{cardId}`.
+
+Backend'de **20261029140337_AddAnnualCardManagement** migration'ı gerekir; `ml` şeması 14 tabloya çıkar. Canonical `nba` kayıtları değişmez. Annual ve daily işleri aynı backend kabul/liderlik kuralını kullanır; aynı anda iki akış üretim yapmaz. Ekran diğer akışta bilinen aktif işi gösterir, backend olası yarışları 409 ile reddeder. Sayfa açılması, sekme geçişi, GET, mevcut yayın inceleme ve önizleme üretim başlatmaz.
+
+### Günlük oyuncu kartlarını yönetme
+
+**2. Günlük sezon içi veriler** → `#/player-cards/daily` ekranını açın. Sezonu, kesim başlangıç/bitiş günlerini ve **önceki sezonun yayımlanmış sabit kartlarını** seçin. Tek gün için iki tarih aynı olmalıdır; geçmiş sezonların kronolojik üretimi aynı aralık formundan yönetilir. Kesim günü NBA maç günüdür: 15 Ocak kaydı yalnız 15 Ocak'tan önce tamamlanmış maçları içerir. İnceleme bekleyen maçlar kapsam ve paydalardan dışlanır.
+
+1. **Kapsamı kontrol et** yalnız okur; sezon/referans/tarih kapsamını doğrular. Sayaçlar seçilen aralığın son kesim gününe aittir. Kaynak eksikse açıklama gösterilir ve Başlat açılmaz. Önceki sezon yayını olmayan sezon seçilebilir, fakat üretim kapalı kalır. **Sabit kartları hazırla** bağlantısı gereken önceki sezon seçili şekilde ilk akışa götürür.
+2. **Üretimi başlat** açık kullanıcı işlemiyle kalıcı bir iş oluşturur. Sayfanın açılması, yenilenmesi, tarih seçimi ve GET istekleri üretim başlatmaz; otomatik cron eklenmez.
+3. Çalışma geçmişinden işi seçin. Gün başına veri kesiti, oyuncu başarı/hata sayıları, açıklama ve yayımlanmış sonuç görünür. **Durdur** tamamlanmış kayıtları silmez. **Tamamlanamayan günleri yeniden dene** ayrı bir iş açar; başarılı günler korunur. Backend yeniden başlatma/bağlantı sorunlarının durumu yenileyerek izlenebilir; belirsiz gönderim hatasında aynı istek anahtarı kullanılır.
+4. **Kaydedilmiş günlük sonuçlar** bölümünde en son 50 yayını veya belirli bir kesim gününü seçin. Oyuncu listesi 25/50/100 satır sayfalanır. **Kartı incele**, o kayıtla sabit referansını birlikte açar: H1/H2, sezon içi + son 5/10/20, toplam/maç başı/ağırlıklı maç başı, FT/2P/3P ham ve 20 denemeyle dengelenmiş yüzdeler, rol ve kapsam açıklamaları. `—` bilinmeyen değerdir; sıfır değiştirilmez. Mevcut Players profili ham güncel özet olarak ayrı kalır.
+
+Kart üretimleri scrape çalışmasının UI slotunu paylaşmaz; kart işlerinin çakışması kendi backend kurallarıyla engellenir. Aktif iş okunması yalnız sayfa görünürken sürer; tamamlanan işler sürekli sorgulanmaz. Sezon, tarihler, sabit yayın, iş, günlük yayın, oyuncu kaydı ve sayfalama URL'de taşınır. Önizleme yalnız tam aynı seçime aitse Başlat açılır; geciken/iptal edilmiş farklı seçime ait yanıtlar ekrana uygulanmaz.
+
+API tabanı `/api/player-cards`: `GET daily-options`, `GET daily-jobs/preview`, `POST daily-jobs`, `GET daily-jobs`, `GET daily-jobs/{id}`, `POST daily-jobs/{id}/cancel`, `POST daily-jobs/{id}/retry`, `GET daily-batches`, `GET daily-batches/{publicationId}/players`, `GET daily-states/{stateId}`. Backend oyuncu kartı migration'ları ve çalışan API/işçi gerekir; yeni npm paketi yoktur. Vite 8 için package.json'daki Node sürüm aralığını kullanın (Node 20.19+ veya 22.12+).
+
+Sentetik tarayıcı testi için mock API'yi ayrı portta başlatıp Vite `API_TARGET` değerini bu adrese yönlendirin. `POST /__test` ile `cards` (başarı), `cards-partial` (son gün hata, yalnız o gün yeniden deneme), `cards-hold` (iptal), `cards-source-missing` (önizlemede kaynak engeli) senaryoları seçilir. Başarı senaryosu 31 sentetik oyuncuyla iki sayfa ve H1/H2 detaylarını sunar. GET/önizleme iş veya yayın oluşturmaz; bu fixture gerçek DB'ye veya kaynak sitelere erişmez.
+
+
+Sabit akışın sentetik fixture'ı `tests/mock-annual-cards.mjs` dosyasındadır. Mock API `POST /__test` için `annual` (başarı ve mevcut yayını üretimsiz inceleme), `annual-partial` (önceki yayını koruyup frozen retry), `annual-hold` (iptal), `annual-source-missing` (önizleme engeli) senaryolarını destekler. Annual/daily fixture'ları ortak aktif iş kuralını ve yeni annual yayının günlük referans seçeneklerinde görünmesini birlikte taklit eder. Fixture'lar hiçbir gerçek DB veya kaynak isteği yapmaz.
+
+29 Ekim 2026 UI doğrulaması: **116 Node testi ve production build geçti**. Yedi yeni annual kontrolü ilk arşiv sezonunda önceki kart gerekmemesi, devam eden sezon sınırı, route/API sözleşmeleri, salt okunur açılış/önizleme, yayınların korunması, partial/retry/cancel annual → daily referans geçişini ve kaynak hazırlığında polling/aktif iş engelinin sürmesini doğrular. Gerçek backend'de üretim başlatılmadı.
