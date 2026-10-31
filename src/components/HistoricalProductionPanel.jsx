@@ -118,6 +118,8 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
           : job.status === 'prepared' || job.status === 'succeeded' ? <p className="notice warning" role="status">Hesaplama tamamlandı; veri setinin atomik yayın doğrulaması bekleniyor. Henüz yayımlanmış veri seti olarak kullanılmamalı.</p>
             : job.status === 'cancel_requested' ? <p className="notice warning" role="status">İptal isteği alındı. Çalışmanın durduğu kesinleşene kadar durum izleniyor; tamamlanan günler korunur.</p>
               : ['queued', 'capturing'].includes(job.status) && job.datasetId == null ? <p className="notice warning" role="status">Kaynak ve veri seti hazırlanmayı bekliyor. Kapsam sayıları kaynak bağlandıktan sonra belli olacak.</p> : null}
+        {published && <div className="form-actions"><button type="button" className="secondary-button" onClick={() => onQueryChange({ datasetId: job.datasetId, expectedManifestHash: job.manifestHash,
+          asOfDateExclusive: '', dayPage: 1, playerId: null, playerFilterId: null, playerPage: 1 })}>Yayımlanan veri setini incele</button></div>}
         {job.message && <p className={`notice ${['failed', 'partial', 'interrupted'].includes(job.status) ? 'warning' : 'historical-job-message'}`}>{job.message}</p>}
         <dl className="historical-job-times"><div><dt>Son tamamlanan gün</dt><dd>{date(job.lastCompletedDate)}</dd></div><div><dt>Başlangıç</dt><dd>{timestamp(job.startedAt)}</dd></div><div><dt>Bitiş</dt><dd>{timestamp(job.completedAt)}</dd></div></dl>
         <details className="historical-source-summary"><summary>Çalışma kaynağı ve kayıt bilgileri</summary><dl className="historical-source-counts">

@@ -11,9 +11,11 @@ const fixtureUrl = path => new URL(`http://fixture/api/player-cards/${path}`);
 const selection = { seasonEndYear: '2026', referencePublicationId: 2601, fromDate: '2025-10-22', toDate: '2025-10-24' };
 const options = { seasons: [{ seasonEndYear: 2026, isPastSeason: true }, { seasonEndYear: 2027, isPastSeason: false }],
   references: { page: 1, pageSize: 25, total: 31, items: [{ publicationId: 2631, seasonEndYear: 2025 }] } };
+const inspectionDefaults = { datasetId: null, datasetStatus: '', datasetPage: 1, datasetPageSize: 25, expectedManifestHash: '',
+  asOfDateExclusive: '', dayPage: 1, dayPageSize: 25, playerId: null, playerFilterId: null, playerPage: 1, playerPageSize: 25, cardHalf: 'H1', cardMode: 'perGame' };
 
 test('historical URL preserves explicit reference, date interval and independent reference/preview pagination', () => {
-  const query = { ...selection, referencePage: 2, page: 2, pageSize: 50, jobId: null, jobPage: 1, jobPageSize: 25, jobStatus: '' };
+  const query = { ...selection, referencePage: 2, page: 2, pageSize: 50, jobId: null, jobPage: 1, jobPageSize: 25, jobStatus: '', ...inspectionDefaults };
   assert.deepEqual(parseRoute(routeHref(paths.historicalCards, query)), { path: paths.historicalCards, query });
   assert.equal(routeHref(paths.historicalCards), '#/player-cards/historical');
   assert.equal(parseRoute('#/player-cards').path, paths.annualCards);
@@ -25,7 +27,7 @@ test('historical URL preserves explicit reference, date interval and independent
 test('malformed historical URL selection cannot retain impossible dates, unsafe IDs or unbounded pages', () => {
   const invalid = parseRoute('#/player-cards/historical?seasonEndYear=9999&referencePublicationId=9007199254740992&referencePage=-2&page=99999999999&pageSize=999&fromDate=2026-02-29&toDate=oops&jobId=-22').query;
   assert.deepEqual(invalid, { seasonEndYear: '', referencePublicationId: null, referencePage: 1, page: 1,
-    pageSize: 25, fromDate: '', toDate: '', jobId: null, jobPage: 1, jobPageSize: 25, jobStatus: '' });
+    pageSize: 25, fromDate: '', toDate: '', jobId: null, jobPage: 1, jobPageSize: 25, jobStatus: '', ...inspectionDefaults });
   const leap = parseRoute('#/player-cards/historical?seasonEndYear=2024&fromDate=2024-02-29&toDate=2024-03-01&referencePage=2').query;
   assert.equal(leap.fromDate, '2024-02-29'); assert.equal(leap.referencePage, 2);
 });

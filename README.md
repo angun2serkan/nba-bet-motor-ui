@@ -229,7 +229,7 @@ Temsilî tarayıcı kontrolü: yerel mock API’ye `POST /__test` gövdesi `{ "s
 
 ## Oyuncu kartları: üç ayrı görünüm
 
-Sol menüde **Oyuncu kartları**, ilk girişte **1. Sabit sezon kartları** (`#/player-cards/annual`) akışını açar. `#/player-cards` aynı ekrana yönlenir. İkinci bağlantı **2. Günlük sezon içi veriler** (`#/player-cards/daily`), üçüncü bağlantı **3. Tarihsel veri setleri** (`#/player-cards/historical`) görünümüdür. Mevcut annual/daily deep link'leri korunur; her sayfa kendi sezon, referans ve sayfalama seçimini ayrı tutar. Tarihsel görünüm seçim/önizleme, açık üretim başlatma ve çalışma/ilerleme takibi sunar; set ve oyuncu-gün ayrıntıları 17. görevde hazırlanacaktır.
+Sol menüde **Oyuncu kartları**, ilk girişte **1. Sabit sezon kartları** (`#/player-cards/annual`) akışını açar. `#/player-cards` aynı ekrana yönlenir. İkinci bağlantı **2. Günlük sezon içi veriler** (`#/player-cards/daily`), üçüncü bağlantı **3. Tarihsel veri setleri** (`#/player-cards/historical`) görünümüdür. Mevcut annual/daily deep link'leri korunur; her sayfa kendi sezon, referans ve sayfalama seçimini ayrı tutar. Tarihsel görünüm seçim/önizleme, açık üretim başlatma ve çalışma/ilerleme takibinin yanında eski veri seti ve oyuncu-gün sonuçlarını salt okunur inceleme sunar.
 
 ### Sabit sezon kartlarını hazırlama
 
@@ -273,7 +273,7 @@ Sabit akışın sentetik fixture'ı `tests/mock-annual-cards.mjs` dosyasındadı
 
 Kaynak kapsamının doğrulanması, oyuncu-günlerin hesaplanıp yayımlandığı anlamına gelmez. Kaynak eksikliği, kalite engeli ve API hatası açıklamaları ayrı gösterilir; `—` bilinmeyen, `0` gerçek sıfırdır. Uygun önceki yayın yoksa ilgili sabit sezon kartı sayfasına gidilebilir; bu bağlantı üretim başlatmaz. Seçim değişimi, bağlantı kaybı ve seçenek yenileme eski önizlemeyi geçersizleştirir. Geç gelen başka sezon/sayfa veya başka kapsama ait yanıt yeni seçime uygulanmaz.
 
-Seçim ve önizleme `GET /api/player-cards/historical-options` ve `GET /api/player-cards/historical-jobs/preview` kullanır. Sayfa açılışı, seçim ve yenileme POST göndermez. Dataset/oyuncu ayrıntıları 17. görevde kalır. Yeni npm paketi veya DB migration gerekmez.
+Seçim ve önizleme `GET /api/player-cards/historical-options` ve `GET /api/player-cards/historical-jobs/preview` kullanır. Sayfa açılışı, seçim ve yenileme POST göndermez. Veri seti/oyuncu-gün ayrıntıları aşağıdaki salt okunur inceleme bölümündedir. Yeni npm paketi veya DB migration gerekmez.
 
 Sentetik fixture `tests/mock-historical-cards.mjs` içindedir. Mock API'de `POST /__test` için `historical-ready`, `historical-no-references`, `historical-waiting-source`, `historical-blocked-quality`, `historical-existing-source`, `historical-delayed-references`, `historical-delayed-options`, `historical-delayed-preview`, `historical-mismatched-preview` ve `historical-error` senaryoları vardır. Bu seçim/önizleme senaryoları kaynak, dataset, iş ve oyuncu-gün sayaçlarını 0 tutar; tarihsel üretim POST'u kabul etmez ve gerçek DB veya kaynak isteği yapmaz. UI test/derleme ve tarayıcı doğrulama sonuçları [teknik belgede](../server/docs/architecture/tarihsel-oyuncu-veri-seti-ui-secim-ve-onizleme.md) tutulur.
 
@@ -286,3 +286,17 @@ Başarılı kapsam kontrolünden sonra **Üretimi başlat**, seçili hazır kayn
 **İptal iste**, işi güvenli durdurmaya yönlendirir; `cancel_requested` sırasında takip sürer. **Kaldığı yerden yeniden dene**, durmuş denemenin aynı frozen girdilerini kullanan child işi başlatır ve hazır günleri korur. Formun güncel seçimi eski işin girdilerini değiştirmez.
 
 Sonucu belirsiz kalan POST'un exact kapsamı ve anahtarı sekmenin oturum deposunda saklanır. Sayfa yenilendiğinde de **Aynı isteği yeniden gönder**, aynı payload/anahtarı kullanır; otomatik POST tekrarı yapılmaz. Gerçek üretimi kullanıcı UI'dan başlatır. Geliştirme mantığı, fixture senaryoları ve doğrulama sonuçları [UI üretim takibi belgesinde](../server/docs/architecture/tarihsel-oyuncu-veri-seti-ui-uretim-takibi.md) tutulur.
+
+### Veri seti, maç günü ve oyuncu-gün inceleme
+
+Sayfanın üstündeki **Veri setlerini incele** düğmesi, üretim formunun altındaki salt okunur inceleme bölümüne geçer. Sezon ve veri seti durumu filtresiyle 25/50/100 satırlık listeden belirli bir seti seçin. Yayımlanmış çalışmadaki **Yayımlanan veri setini incele** de exact veri seti ve manifest'i açar. Liste filtresi veya üretim formu değişince açık set başka bir sürümle değiştirilmez.
+
+1. **Veri setini incele** kendi kaynak/ref/profil bağı, tarih kapsamı ve gün/oyuncu-gün sayımlarını gösterir. Eski yayımlar ayrı açılabilir. Manifest uyuşmazlığında sayısal ayrıntı engellenir; latest sürüm otomatik seçilmez.
+2. **Günü incele**, dondurulmuş maç takvimindeki belirli kesim gününü açar. Henüz hesaplanmamış günün beklenen oyuncu sayısı `—` olabilir; kayıt bulunmaması sıfır istatistik anlamına gelmez. Building setlerin gün/oyuncu metadata'sı görülebilir; sayısal ayrıntı yalnız yayımlanmış sette açılır.
+3. Günün oyuncuları 25/50/100 satır sayfalanır; **Oyuncu kimliği** filtresi exact canonical ID ile arar. **Oyuncu-günü incele**, seçili oyuncunun kayıtlı H1/H2 × sezon/5/10/20 sonuçlarını açar. Seçili oyuncu başka sayfada olsa da korunur.
+4. **Tarihsel istatistik gösterimi** toplam, maç başı veya yakın maç ağırlıklı maç başını seçer. Geçerli/eksik/etkin destek, ham/ağırlıklı/20 denemeyle dengelenmiş FT/2P/3P, rol/oranlar, recency ve kalite açıklamaları gösterilir. H1/H2 ve gösterim değişimi yeni API okuması veya hesaplama yapmaz. `—` bilinmeyen, `0` gerçek sıfırdır.
+5. Sabit referansın durumu, sezonu ve kart/yayın kimliği ayrı görünür. Önceki sezon kartının sayıları bu yanıtta yoktur; **Önceki sezonun sabit kartını aç** exact annual yayın/karta gider. Kaynak, profil, sürüm ve hash alanları açılır ayrıntılardadır.
+
+Kayıt `asOfDateExclusive` gününden önceki maçlardan oluşur; hedef günün maçları, devre arası gözlemi ve tahmin hedefleri bu sonuçta bulunmaz. Güncel oyuncu adı yalnız gösterim etiketidir; kimlik ve sürüm ID/hash alanlarıyla korunur. `datasetId`, `expectedManifestHash`, `asOfDateExclusive`, `playerId`, liste filtre/sayfaları ve `cardHalf`/`cardMode` URL'de taşınır. İnceleme endpoint'leri mevcut `historical-datasets` altındaki set, gün, oyuncu listesi ve yayın kapılı oyuncu ayrıntısı GET'leridir. POST, polling, yeniden hesaplama veya üretim yapılmaz.
+
+`tests/mock-historical-inspection.mjs` sentetik fixture'ı 31 veri seti, 36 gün ve 31 oyunculuk kapsam; eski yayın, pending/failed gün, eksik kişisel annual, gerçek sıfır/null, geciken yanıt ve manifest uyuşmazlığı senaryolarını içerir. Bu fixture gerçek DB'ye veya kaynak sitelere bağlanmaz. Geliştirme mantığı ve kesin doğrulama sonuçları [UI inceleme belgesindedir](../server/docs/architecture/tarihsel-oyuncu-veri-seti-ui-inceleme.md). Sıradaki 18. görev bir haftalık izole pilottur; gerçek veri üretimi ve ölçek ölçümü bu UI teslimine dahil değildir.

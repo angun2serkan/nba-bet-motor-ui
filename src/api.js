@@ -60,6 +60,23 @@ export function createApi(baseUrl = '') {
     } }),
     cancelHistoricalCards: id => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
     retryHistoricalCards: (id, idempotencyKey) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: { idempotencyKey } }),
+    historicalDatasets: (filters = {}, signal) => {
+      const params = new URLSearchParams(['seasonEndYear', 'status', 'page', 'pageSize']
+        .filter(key => filters[key] !== '' && filters[key] != null).map(key => [key, filters[key]]));
+      return request(`/api/player-cards/historical-datasets${params.size ? `?${params}` : ''}`, { signal });
+    },
+    historicalDataset: (id, signal) => request(`/api/player-cards/historical-datasets/${encodeURIComponent(id)}`, { signal }),
+    historicalDatasetDays: (id, filters = {}, signal) => request(`/api/player-cards/historical-datasets/${encodeURIComponent(id)}/days?${new URLSearchParams({
+      page: filters.page ?? 1, pageSize: filters.pageSize ?? 25,
+    })}`, { signal }),
+    historicalDatasetDay: (id, day, signal) => request(`/api/player-cards/historical-datasets/${encodeURIComponent(id)}/days/${encodeURIComponent(day)}`, { signal }),
+    historicalDayPlayers: (id, day, filters = {}, signal) => request(`/api/player-cards/historical-datasets/${encodeURIComponent(id)}/days/${encodeURIComponent(day)}/players?${new URLSearchParams({
+      page: filters.page ?? 1, pageSize: filters.pageSize ?? 25, ...(filters.playerId ? { playerId: filters.playerId } : {}),
+    })}`, { signal }),
+    historicalPlayerDay: (id, day, playerId, filters = {}, signal) => {
+      const params = new URLSearchParams(filters.expectedManifestHash ? { expectedManifestHash: filters.expectedManifestHash } : {});
+      return request(`/api/player-cards/historical-datasets/${encodeURIComponent(id)}/days/${encodeURIComponent(day)}/players/${encodeURIComponent(playerId)}${params.size ? `?${params}` : ''}`, { signal });
+    },
     annualCardOptions: signal => request('/api/player-cards/annual-options', { signal }),
     previewAnnualCards: (seasonEndYear, signal) => request(`/api/player-cards/annual-jobs/preview?${new URLSearchParams({ seasonEndYear })}`, { signal }),
     annualCardJobs: signal => request('/api/player-cards/annual-jobs?limit=25', { signal }),
