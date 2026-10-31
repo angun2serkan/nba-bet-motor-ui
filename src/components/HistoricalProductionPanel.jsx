@@ -1,0 +1,138 @@
+import { useEffect, useRef } from 'react';
+import { date, integer, season } from '../format.js';
+import { historicalJobCanCancel, historicalJobCanRetry, historicalJobStatusLabel, historicalJobStatusTone, historicalProgress } from '../historicalProduction.js';
+import useHistoricalProduction from '../useHistoricalProduction.js';
+import Pagination from './Pagination.jsx';
+
+const timestamp = value => value ? new Date(value).toLocaleString('tr-TR') : '—';
+const statuses = ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'partial', 'failed', 'interrupted', 'cancelled'];
+const intentLabels = { start: 'Seçili kaynakla üretim', refresh: 'Kaynağı dondurarak üretim', retry: 'Kaldığı yerden yeniden deneme', cancel: 'İptal talebi' };
+const ErrorNotice = ({ message }) => message ? <p className="notice danger" role="alert">{message}</p> : null;
+function Status({ value }) {
+  return <span className={`badge ${historicalJobStatusTone(value)}`}>{historicalJobStatusLabel(value)}</span>;
+}
+function Scope({ value }) {
+  return <>{season(value.seasonEndYear)} · Sabit yayın #{value.referencePublicationId} · {date(value.fromDate)} – {date(value.toDate)}</>;
+}
+function Progress({ label, value }) {
+  const known = value.expected != null && value.ready != null;
+  const maximum = Math.max(1, value.expected ?? 0);
+  return <div className="historical-job-progress">
+    <div className="historical-progress-caption"><span>{label}</span><strong>{integer(value.ready)} / {integer(value.expected)}</strong></div>
+    <div className={`progress-track ${known ? '' : 'indeterminate'}`} role="progressbar" aria-label={label}
+      aria-valuemin={0} aria-valuemax={known ? maximum : undefined}
+      aria-valuenow={known ? Math.min(value.ready, maximum) : undefined}
+      aria-valuetext={known ? `${integer(value.ready)} / ${integer(value.expected)}` : 'Kaynak hazırlığı tamamlandığında kapsam belli olacak'}>
+      <div style={{ width: known ? `${value.percent ?? 0}%` : '35%' }} />
+    </div>
+  </div>;
+}
+
+export default function HistoricalProductionPanel({ api, connected, query, onQueryChange, preview, selectionKey }) {
+  const production = useHistoricalProduction({ api, connected, query, onQueryChange, preview, selectionKey });
+  const { history, job, historyLoading, jobLoading, historyError, jobError, action, actionError, pendingIntent,
+    storageError, canStart, canRefresh, canCancel, canRetry } = production;
+  const heading = useRef(null);
+  useEffect(() => {
+    if (!job) return;
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
+  }, [job?.jobId]);
+  const progress = historicalProgress(job);
+  const published = job?.status === 'succeeded' && job.datasetStatus === 'published' && Boolean(job.manifestHash);
+  const differs = job && preview && (job.seasonEndYear !== preview.scope.seasonEndYear
+    || job.referencePublicationId !== preview.scope.referencePublicationId
+    || job.fromDate !== preview.scope.fromDate || job.toDate !== preview.scope.toDate);
+  const blocked = Boolean(action) || Boolean(pendingIntent) || !connected;
+  return <>
+    <section className="panel historical-production-actions" aria-labelledby="historical-start-title">
+      <h3 id="historical-start-title">Tarihsel veri seti üretimi</h3>
+      {preview ? <>
+        <p className="muted small"><Scope value={preview.scope} /></p>
+        <p>Üretim, seçilen kaynağı ve sabit yayını koruyarak oyuncu-gün kayıtlarını hazırlar; tüm günler doğrulandığında veri setini yayımlar.</p>
+        {!preview.canCapture && <p className="notice warning" role="status">Bu kapsam üretime hazır değil. Kaynak uyarılarını giderip kapsamı yeniden kontrol edin.</p>}
+        <div className="form-actions historical-production-buttons">
+          <button type="button" className="primary-button" disabled={!canStart} onClick={() => production.start()}>
+            {action === 'start' || (action === 'refresh' && !preview.existingSourceId) ? 'Üretim başlatılıyor…' : 'Üretimi başlat'}
+          </button>
+          {preview.existingSourceId && <button type="button" className="secondary-button" disabled={!canRefresh} onClick={() => production.refreshSource()}>
+            {action === 'refresh' ? 'Kaynak üretimi başlatılıyor…' : 'Kaynağı yenileyerek üret'}
+          </button>}
+        </div>
+        <p className="form-help">{preview.existingSourceId
+          ? `Başlatma dondurulmuş #${preview.existingSourceId} kaynağını kullanır. Kaynağı yenileme, son kapsam kontrolündeki kaynak sürümünü seçer; içerik değişmişse ayrı bir veri seti sürümü oluşur.`
+          : 'İlk üretimde kaynak, bu kapsam kontrolünde görülen sürümle dondurulur; ardından oyuncu-gün hesabı başlar.'} Önceki yayımlanmış veri setleri korunur.</p>
+      </> : <p className="empty">Yeni üretim başlatmak için sezon, sabit yayın ve tarih aralığını seçip kapsamı kontrol edin. Önceki çalışmalar aşağıdan izlenebilir.</p>}
+      <ErrorNotice message={storageError} />
+      <ErrorNotice message={actionError} />
+      {action && <p className="muted small" role="status">{intentLabels[action] || 'Üretim işlemi'} sunucuya gönderiliyor…</p>}
+      {pendingIntent && !action && <div className="notice warning historical-pending-request" role="status">
+        <h4>Sonucu doğrulanmamış istek</h4>
+        <p>{intentLabels[pendingIntent.kind]}{pendingIntent.jobId ? ` · Çalışma #${pendingIntent.jobId}` : ''}</p>
+        {pendingIntent.body?.seasonEndYear && <p className="small"><Scope value={pendingIntent.body} /></p>}
+        <p>İsteğin sunucuda kabul edilip edilmediği henüz doğrulanamadı. Aynı isteği yeniden göndermek, aynı çalışmanın sonucunu getirir. Bu sırada yeni bir üretim isteği başlatılamaz.</p>
+        <button type="button" className="secondary-button" disabled={!connected || Boolean(action)} onClick={() => production.resendPending()}>Aynı isteği yeniden gönder</button>
+      </div>}
+    </section>
+    <section className="panel historical-job-history" aria-labelledby="historical-jobs-title">
+      <div className="section-heading"><div><h3 id="historical-jobs-title">Tarihsel üretim çalışmaları</h3>
+        <p className="muted small">{query.seasonEndYear ? `${season(query.seasonEndYear)} sezonu` : 'Tüm sezonlar'} · Çalışma seçmek üretim başlatmaz. İlerleme bu sayfa görünürken güncellenir.</p>
+      </div><button type="button" className="secondary-button" disabled={!connected || historyLoading || jobLoading} onClick={() => production.refresh()}>Çalışmaları yenile</button></div>
+      <label className="field historical-job-filter">Çalışma durumu<select value={query.jobStatus || ''} disabled={!connected} onChange={event => onQueryChange({ jobStatus: event.target.value, jobPage: 1 })}>
+        <option value="">Tüm durumlar</option>{statuses.map(status => <option key={status} value={status}>{historicalJobStatusLabel(status)}</option>)}
+      </select></label>
+      <ErrorNotice message={historyError} />
+      {historyLoading && <p className="muted small" role="status">Çalışma geçmişi yükleniyor…</p>}
+      {history && <>
+        {history.items.length ? <div className="table-scroll" role="region" aria-label="Tarihsel çalışma geçmişi" tabIndex={0}><table className="historical-jobs-table"><thead><tr><th>Çalışma</th><th>Sezon ve kapsam</th><th>Durum</th><th>Hazır gün</th><th>Oluşturulma</th><th>İşlem</th></tr></thead><tbody>
+          {history.items.map(row => <tr key={row.jobId} className={query.jobId === row.jobId ? 'selected-row' : ''}>
+            <th scope="row">#{row.jobId}{row.parentJobId && <small className="muted historical-job-parent">#{row.parentJobId} yeniden denemesi</small>}</th>
+            <td><span>{season(row.seasonEndYear)}</span><small className="muted historical-job-range">{date(row.fromDate)} – {date(row.toDate)}</small></td>
+            <td><Status value={row.status} /></td><td>{integer(row.readyDayCount)} / {integer(row.expectedDayCount)}</td>
+            <td>{timestamp(row.createdAt)}</td><td><button type="button" className="small-button" aria-label={`#${row.jobId} çalışmasını göster`} onClick={() => onQueryChange({ jobId: row.jobId })}>Çalışmayı göster</button></td>
+          </tr>)}
+        </tbody></table></div> : <p className="empty">Bu filtreye uygun tarihsel çalışma bulunmuyor.</p>}
+        <Pagination data={history} loading={historyLoading || !connected} onPage={jobPage => onQueryChange({ jobPage })}
+          onPageSize={jobPageSize => onQueryChange({ jobPageSize, jobPage: 1 })} />
+      </>}
+      <ErrorNotice message={jobError} />
+      {jobLoading && !job && <p className="muted small" role="status">Seçilen çalışma yükleniyor…</p>}
+      {job ? <div className="historical-job-detail" aria-labelledby="historical-job-title" role="region">
+        <div className="section-heading"><div><h3 id="historical-job-title" ref={heading} tabIndex={-1}>Çalışma #{job.jobId}</h3>
+          <p className="muted small"><Scope value={job} /></p></div><div className="status-actions"><Status value={job.status} />
+          {historicalJobCanCancel(job) && <button type="button" className="secondary-button" disabled={blocked || !canCancel} onClick={() => production.cancel()}>İptal iste</button>}
+          {historicalJobCanRetry(job) && <button type="button" className="secondary-button" disabled={blocked || !canRetry} onClick={() => production.retry()}>Kaldığı yerden yeniden dene</button>}
+        </div></div>
+        {differs && <p className="notice warning">Bu çalışma yukarıdaki kapsam seçiminden farklıdır. Aşağıdaki durum ve işlemler yalnız #{job.jobId} çalışmasına aittir.</p>}
+        {job.parentJobId && <p className="muted small">Bu, #{job.parentJobId} çalışmasının aynı sabit girdilerle yeniden denemesidir. <button type="button" className="text-button" onClick={() => onQueryChange({ jobId: job.parentJobId })}>Önceki denemeyi göster</button></p>}
+        <div className="metrics historical-production-metrics">
+          <div><span>Beklenen maç günü</span><strong>{integer(job.expectedDayCount)}</strong></div>
+          <div><span>Hazır maç günü</span><strong>{integer(job.readyDayCount)}</strong></div>
+          <div><span>Beklenen oyuncu-gün</span><strong>{integer(job.expectedPlayerDayCount)}</strong></div>
+          <div><span>Hazır oyuncu-gün</span><strong>{integer(job.readyPlayerDayCount)}</strong></div>
+        </div>
+        <Progress label="Tamamlanan maç günleri" value={progress.days} />
+        <Progress label="Hazır oyuncu-gün kayıtları" value={progress.players} />
+        <p className="form-help">Hazır sayımları kalıcı kaydedilmiş sonuçları gösterir; yeniden denemede önceki denemenin tamamlanan günleri de dahildir. —, kapsamın henüz belirlenmediğini gösterir.</p>
+        {published ? <p className="notice historical-scope-ready" role="status">Veri seti #{job.datasetId} tamamlandı ve yayımlandı. Önceki yayımlar korunuyor.</p>
+          : job.status === 'prepared' || job.status === 'succeeded' ? <p className="notice warning" role="status">Hesaplama tamamlandı; veri setinin atomik yayın doğrulaması bekleniyor. Henüz yayımlanmış veri seti olarak kullanılmamalı.</p>
+            : job.status === 'cancel_requested' ? <p className="notice warning" role="status">İptal isteği alındı. Çalışmanın durduğu kesinleşene kadar durum izleniyor; tamamlanan günler korunur.</p>
+              : ['queued', 'capturing'].includes(job.status) && job.datasetId == null ? <p className="notice warning" role="status">Kaynak ve veri seti hazırlanmayı bekliyor. Kapsam sayıları kaynak bağlandıktan sonra belli olacak.</p> : null}
+        {job.message && <p className={`notice ${['failed', 'partial', 'interrupted'].includes(job.status) ? 'warning' : 'historical-job-message'}`}>{job.message}</p>}
+        <dl className="historical-job-times"><div><dt>Son tamamlanan gün</dt><dd>{date(job.lastCompletedDate)}</dd></div><div><dt>Başlangıç</dt><dd>{timestamp(job.startedAt)}</dd></div><div><dt>Bitiş</dt><dd>{timestamp(job.completedAt)}</dd></div></dl>
+        <details className="historical-source-summary"><summary>Çalışma kaynağı ve kayıt bilgileri</summary><dl className="historical-source-counts">
+          <div><dt>Dondurulmuş kaynak</dt><dd>{job.sourceId == null ? 'Henüz bağlanmamış' : `#${job.sourceId}`}</dd></div>
+          <div><dt>Veri seti</dt><dd>{job.datasetId == null ? 'Henüz bağlanmamış' : `#${job.datasetId}`}</dd></div>
+          <div><dt>Veri seti durumu</dt><dd>{job.datasetStatus === 'published' ? 'Yayımlandı' : job.datasetStatus === 'building' ? 'Hazırlanıyor' : job.datasetStatus || 'Henüz belirlenmemiş'}</dd></div>
+          <div><dt>Kaynak seçimi</dt><dd>{job.sourceSelectionMode === 'capture_expected' ? 'Kontrol edilen kaynak sürümü' : 'Dondurulmuş kaynak'}</dd></div>
+          <div><dt>Hesap profili</dt><dd>#{job.profileId}</dd></div>
+          <div><dt>Oluşturulma</dt><dd>{timestamp(job.createdAt)}</dd></div>
+        </dl>
+          {job.errorCode && <p className="historical-source-hash"><span>Çalışma hata kodu</span><code>{job.errorCode}</code></p>}
+          {job.expectedSourceHash && <p className="historical-source-hash"><span>Seçilen kaynak hash'i</span><code>{job.expectedSourceHash}</code></p>}
+          {job.manifestHash && <p className="historical-source-hash"><span>Yayın manifest'i</span><code>{job.manifestHash}</code></p>}
+        </details>
+      </div> : !query.jobId && <p className="empty">Durumunu ve ilerlemesini görmek için bir çalışma seçin.</p>}
+    </section>
+  </>;
+}

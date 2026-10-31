@@ -13,7 +13,7 @@ const options = { seasons: [{ seasonEndYear: 2026, isPastSeason: true }, { seaso
   references: { page: 1, pageSize: 25, total: 31, items: [{ publicationId: 2631, seasonEndYear: 2025 }] } };
 
 test('historical URL preserves explicit reference, date interval and independent reference/preview pagination', () => {
-  const query = { ...selection, referencePage: 2, page: 2, pageSize: 50 };
+  const query = { ...selection, referencePage: 2, page: 2, pageSize: 50, jobId: null, jobPage: 1, jobPageSize: 25, jobStatus: '' };
   assert.deepEqual(parseRoute(routeHref(paths.historicalCards, query)), { path: paths.historicalCards, query });
   assert.equal(routeHref(paths.historicalCards), '#/player-cards/historical');
   assert.equal(parseRoute('#/player-cards').path, paths.annualCards);
@@ -23,9 +23,9 @@ test('historical URL preserves explicit reference, date interval and independent
 });
 
 test('malformed historical URL selection cannot retain impossible dates, unsafe IDs or unbounded pages', () => {
-  const invalid = parseRoute('#/player-cards/historical?seasonEndYear=9999&referencePublicationId=9007199254740992&referencePage=-2&page=99999999999&pageSize=999&fromDate=2026-02-29&toDate=oops&jobId=22').query;
+  const invalid = parseRoute('#/player-cards/historical?seasonEndYear=9999&referencePublicationId=9007199254740992&referencePage=-2&page=99999999999&pageSize=999&fromDate=2026-02-29&toDate=oops&jobId=-22').query;
   assert.deepEqual(invalid, { seasonEndYear: '', referencePublicationId: null, referencePage: 1, page: 1,
-    pageSize: 25, fromDate: '', toDate: '' });
+    pageSize: 25, fromDate: '', toDate: '', jobId: null, jobPage: 1, jobPageSize: 25, jobStatus: '' });
   const leap = parseRoute('#/player-cards/historical?seasonEndYear=2024&fromDate=2024-02-29&toDate=2024-03-01&referencePage=2').query;
   assert.equal(leap.fromDate, '2024-02-29'); assert.equal(leap.referencePage, 2);
 });
@@ -90,7 +90,7 @@ test('source readiness is labelled as verified scope, not generated dataset succ
   assert.equal(historicalSourceStatus({ status: 'waiting_source', canCapture: false }).label, 'Kaynak hazır değil');
 });
 
-test('historical API exposes only GET options/preview with abort signals and whitelisted fields', async () => {
+test('historical selection API keeps GET options/preview with abort signals and whitelisted fields', async () => {
   const previous = globalThis.fetch, calls = [];
   globalThis.fetch = async (target, request) => { calls.push({ url: new URL(target), request }); return Response.json({}); };
   try {
@@ -104,7 +104,7 @@ test('historical API exposes only GET options/preview with abort signals and whi
     assert.deepEqual(Object.fromEntries(calls[1].url.searchParams), { seasonEndYear: '2026', page: '2', pageSize: '25' });
     assert.equal(calls[2].url.pathname, '/api/player-cards/historical-jobs/preview');
     assert.deepEqual(Object.fromEntries(calls[2].url.searchParams), { seasonEndYear: '2026', referencePublicationId: '2601', fromDate: '2025-10-22', toDate: '2025-10-24' });
-    assert.deepEqual(Object.keys(api).filter(key => /historical/i.test(key)).sort(), ['historicalCardOptions', 'previewHistoricalCards']);
+    assert.equal(typeof api.historicalCardOptions, 'function'); assert.equal(typeof api.previewHistoricalCards, 'function');
     globalThis.fetch = async () => Response.json({ detail: 'Seçili önceki sezon yayını bulunamadı.' }, { status: 400 });
     await assert.rejects(api.previewHistoricalCards(selection), error => error.status === 400 && /önceki sezon/.test(error.message));
     globalThis.fetch = async () => { throw new DOMException('Cancelled', 'AbortError'); };

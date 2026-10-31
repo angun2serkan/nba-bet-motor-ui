@@ -286,11 +286,11 @@ const server = http.createServer(async (request, response) => {
         tracked.set(9, rows); histories.set(9, current); nextId = 10; available = true;
       }
     }
-    return respond(response, 200, { scenario, nbaAccessRecovered, requests, current });
+    return respond(response, 200, { scenario, nbaAccessRecovered, requests, current, historical: historicalCards.snapshot() });
   }
   requests.push({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body: body ? JSON.parse(body) : null });
   if (url.pathname === '/health/database') { response.writeHead(scenario === 'offline' ? 503 : 200, { 'Content-Type': 'text/plain' }); return response.end(scenario === 'offline' ? 'Unhealthy' : 'Healthy'); }
-  const historicalResult = historicalCards.handle(request.method, url);
+  const historicalResult = historicalCards.handle(request.method, url, body ? JSON.parse(body) : undefined);
   if (historicalResult) {
     if (historicalResult.delayMs) return setTimeout(() => respond(response, historicalResult.status, historicalResult.body), historicalResult.delayMs);
     return respond(response, historicalResult.status, historicalResult.body);

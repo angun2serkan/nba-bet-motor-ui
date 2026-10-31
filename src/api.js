@@ -44,6 +44,22 @@ export function createApi(baseUrl = '') {
     },
     previewHistoricalCards: (filters, signal) => request(`/api/player-cards/historical-jobs/preview?${new URLSearchParams(
       ['seasonEndYear', 'referencePublicationId', 'fromDate', 'toDate'].map(key => [key, filters[key]]))}`, { signal }),
+    historicalCardJobs: (filters = {}, signal) => {
+      const params = new URLSearchParams(['seasonEndYear', 'datasetId', 'status', 'page', 'pageSize']
+        .filter(key => filters[key] !== '' && filters[key] != null).map(key => [key, filters[key]]));
+      return request(`/api/player-cards/historical-jobs${params.size ? `?${params}` : ''}`, { signal });
+    },
+    historicalCardJob: (id, signal) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}`, { signal }),
+    startHistoricalCards: body => request('/api/player-cards/historical-jobs', { method: 'POST', body: {
+      seasonEndYear: body.seasonEndYear, sourceId: body.sourceId, referencePublicationId: body.referencePublicationId,
+      fromDate: body.fromDate, toDate: body.toDate, idempotencyKey: body.idempotencyKey,
+    } }),
+    refreshHistoricalSource: body => request('/api/player-cards/historical-jobs/refresh-source', { method: 'POST', body: {
+      seasonEndYear: body.seasonEndYear, referencePublicationId: body.referencePublicationId, fromDate: body.fromDate,
+      toDate: body.toDate, expectedSourceHash: body.expectedSourceHash, idempotencyKey: body.idempotencyKey,
+    } }),
+    cancelHistoricalCards: id => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}/cancel`, { method: 'POST' }),
+    retryHistoricalCards: (id, idempotencyKey) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: { idempotencyKey } }),
     annualCardOptions: signal => request('/api/player-cards/annual-options', { signal }),
     previewAnnualCards: (seasonEndYear, signal) => request(`/api/player-cards/annual-jobs/preview?${new URLSearchParams({ seasonEndYear })}`, { signal }),
     annualCardJobs: signal => request('/api/player-cards/annual-jobs?limit=25', { signal }),

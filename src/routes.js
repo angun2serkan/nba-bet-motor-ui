@@ -14,7 +14,8 @@ const definitions = {
   [paths.players]: { seasonEndYear: '', search: '', teamSeasonId: null, page: 1, pageSize: 25 },
   [paths.dailyCards]: { seasonEndYear: '', fromDate: '', toDate: '', asOfDateExclusive: '', annualPublicationId: null, jobId: null, publicationId: null, stateId: null, page: 1, pageSize: 25 },
   [paths.annualCards]: { seasonEndYear: '', jobId: null, publicationId: null, cardId: null, page: 1, pageSize: 25 },
-  [paths.historicalCards]: { seasonEndYear: '', referencePublicationId: null, fromDate: '', toDate: '', referencePage: 1, page: 1, pageSize: 25 },
+  [paths.historicalCards]: { seasonEndYear: '', referencePublicationId: null, fromDate: '', toDate: '', referencePage: 1, page: 1, pageSize: 25,
+    jobId: null, jobPage: 1, jobPageSize: 25, jobStatus: '' },
   [paths.playerDetail]: { playerId: null, seasonEndYear: '', teamSeasonId: null, page: 1, pageSize: 10, returnTo: '' },
   [paths.teamDetail]: { franchiseId: null, seasonEndYear: '', page: 1, pageSize: 5, versionId: null },
   [paths.gameDetail]: { gameId: null, scopeNo: 0, sourceImportId: null, franchiseId: null, seasonEndYear: '', page: 1, pageSize: 5, versionId: null, returnTo: '' },
@@ -25,7 +26,8 @@ const definitions = {
   [paths.depthCharts]: { ...common, state: '' },
   [paths.depthChartDetail]: { ...common, state: '', teamSeasonId: null, versionId: null },
 };
-const statuses = { status: ['pending', 'draft', 'approved'], dataStatus: ['available', 'partial', 'missing'], reviewStatus: ['none', 'pending', 'draft', 'approved'], state: ['saved', 'missing', 'failed'], provider: ['basketball_reference', 'nba'], tab: ['source-imports'], importStatus: ['pending_identity', 'conflict', 'published', 'matched'] };
+const statuses = { status: ['pending', 'draft', 'approved'], dataStatus: ['available', 'partial', 'missing'], reviewStatus: ['none', 'pending', 'draft', 'approved'], state: ['saved', 'missing', 'failed'], provider: ['basketball_reference', 'nba'], tab: ['source-imports'], importStatus: ['pending_identity', 'conflict', 'published', 'matched'],
+  jobStatus: ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'failed', 'partial', 'interrupted', 'cancelled'] };
 function positive(value, fallback, max = Number.MAX_SAFE_INTEGER) {
   const parsed = Number(value);
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= max ? parsed : fallback;
@@ -35,8 +37,8 @@ export function normalizeQuery(path, values = {}, depth = 0) {
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
     const value = values[key];
     if (value == null || value === '') return [key, fallback];
-    if (key === 'page' || key === 'importPage' || key === 'referencePage') return [key, positive(value, 1, 100000)];
-    if (key === 'pageSize' || key === 'importPageSize') {
+    if (key === 'page' || key === 'importPage' || key === 'referencePage' || key === 'jobPage') return [key, positive(value, 1, 100000)];
+    if (key === 'pageSize' || key === 'importPageSize' || key === 'jobPageSize') {
       const sizes = path === paths.playerDetail ? [10, 25, 50] : [paths.teamDetail, paths.gameDetail].includes(path) ? [5, 10, 25] : [25, 50, 100];
       return [key, sizes.includes(Number(value)) ? Number(value) : fallback];
     }

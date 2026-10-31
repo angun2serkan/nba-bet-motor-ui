@@ -32,14 +32,37 @@
 .historical-source-hash code { font-size: 12px; overflow-wrap: anywhere; color: #344357; }
 .historical-warnings ul { padding-left: 20px; font-size: 13px; margin-bottom: 0; }
 .historical-warnings li { margin-bottom: 7px; overflow-wrap: anywhere; }
+.historical-job-filter { max-width: 350px; margin: 18px 0; }
+.historical-jobs-table { min-width: 800px; }
+.historical-jobs-table th, .historical-jobs-table td { padding: 12px; }
+.historical-job-parent, .historical-job-range { display: block; margin-top: 5px; font-size: 11px; }
+.historical-production-buttons { flex-wrap: wrap; }
+.historical-pending-request { margin-top: 16px; }
+.historical-pending-request h4 { margin: 0; }
+.historical-pending-request p { margin: 8px 0; }
+.historical-job-detail { margin-top: 24px; padding-top: 22px; border-top: 1px solid #e7ecf2; }
+#historical-job-title { scroll-margin-top: 22px; }
+#historical-job-title:focus { outline: 3px solid #ffc49c; outline-offset: 5px; border-radius: 2px; }
+.historical-production-metrics > div { min-width: 0; }
+.historical-production-metrics strong { overflow-wrap: anywhere; }
+.historical-job-progress { margin: 16px 0; }
+.historical-progress-caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 16px; margin-bottom: 7px; font-size: 13px; }
+.historical-progress-caption strong { font-variant-numeric: tabular-nums; }
+.historical-job-times { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px; }
+.historical-job-times dt { color: #687589; font-size: 12px; }
+.historical-job-times dd { margin: 6px 0 0; font-size: 13px; }
+.historical-job-detail .status-actions { flex-wrap: wrap; }
 @media (max-width: 800px) {
   .historical-preview h3 { scroll-margin-top: 74px; }
+  #historical-job-title { scroll-margin-top: 74px; }
 }
 @media (max-width: 700px) {
-  .historical-cards-page .historical-range-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .historical-cards-page .historical-range-metrics, .historical-cards-page .historical-production-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .historical-range-metrics > div:nth-child(2) { border-right: 0; }
   .historical-range-metrics > div:nth-child(-n+2) { border-bottom: 1px solid #e9edf2; }
   .historical-source-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .historical-production-metrics > div:nth-child(2) { border-right: 0; }
+  .historical-production-metrics > div:nth-child(-n+2) { border-bottom: 1px solid #e9edf2; }
 }
 @media (max-width: 550px) {
   .historical-season-label { max-width: none; }
@@ -48,4 +71,9 @@
   .historical-selection > .section-heading .secondary-button { width: 100%; }
   .historical-source-counts { grid-template-columns: minmax(0, 1fr); }
   .historical-selected-reference { align-items: flex-start; flex-direction: column; }
+  .historical-job-filter { max-width: none; }
+  .historical-job-times { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .historical-production-buttons button { flex: 1 1 180px; }
+  .historical-job-history > .section-heading > button { width: 100%; }
+  .historical-job-detail .status-actions { justify-content: flex-start; }
 }

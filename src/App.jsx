@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createApi } from './api.js';
 import { paths, routeHref } from './routes.js';
 import useHashRoute from './useHashRoute.js';
@@ -17,13 +17,13 @@ import PlayersPage from './pages/PlayersPage.jsx';
 import PlayerDetailPage from './pages/PlayerDetailPage.jsx';
 import DailyPlayerCardsPage from './pages/DailyPlayerCardsPage.jsx';
 import AnnualPlayerCardsPage from './pages/AnnualPlayerCardsPage.jsx';
-import HistoricalPlayerCardsPage from './pages/HistoricalPlayerCardsPage.jsx';
 import PlayerCardTabs from './components/PlayerCardTabs.jsx';
 import { PlayerNavigationContext } from './components/PlayerName.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import { readSidebarPreference, writeSidebarPreference } from './sidebar.js';
 
 const api = createApi(import.meta.env.VITE_API_BASE_URL || '');
+const HistoricalPlayerCardsPage = lazy(() => import('./pages/HistoricalPlayerCardsPage.jsx'));
 export default function App() {
   const route = useHashRoute();
   const [connection, setConnection] = useState('checking');
@@ -72,7 +72,7 @@ export default function App() {
     {route.path === paths.players && <PlayersPage {...props} />}
     {route.path === paths.annualCards && <AnnualPlayerCardsPage {...props} />}
     {route.path === paths.dailyCards && <DailyPlayerCardsPage {...props} />}
-    {route.path === paths.historicalCards && <HistoricalPlayerCardsPage {...props} />}
+    {route.path === paths.historicalCards && <Suspense fallback={<p className="empty" role="status">Tarihsel veri seti ekranı yükleniyor…</p>}><HistoricalPlayerCardsPage {...props} /></Suspense>}
     {route.path === paths.playerDetail && <PlayerDetailPage {...props} />}
     {route.path === paths.teams && <TeamsPage {...props} />}
     {route.path === paths.teamDetail && <TeamDetailPage {...props} draftCache={layoutDraftCache.current} />}

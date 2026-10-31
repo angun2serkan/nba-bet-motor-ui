@@ -229,7 +229,7 @@ Temsilî tarayıcı kontrolü: yerel mock API’ye `POST /__test` gövdesi `{ "s
 
 ## Oyuncu kartları: üç ayrı görünüm
 
-Sol menüde **Oyuncu kartları**, ilk girişte **1. Sabit sezon kartları** (`#/player-cards/annual`) akışını açar. `#/player-cards` aynı ekrana yönlenir. İkinci bağlantı **2. Günlük sezon içi veriler** (`#/player-cards/daily`), üçüncü bağlantı **3. Tarihsel veri setleri** (`#/player-cards/historical`) görünümüdür. Mevcut annual/daily deep link'leri korunur; her sayfa kendi sezon, referans ve sayfalama seçimini ayrı tutar. Tarihsel görünüm bu aşamada yalnız seçim ve önizleme sunar.
+Sol menüde **Oyuncu kartları**, ilk girişte **1. Sabit sezon kartları** (`#/player-cards/annual`) akışını açar. `#/player-cards` aynı ekrana yönlenir. İkinci bağlantı **2. Günlük sezon içi veriler** (`#/player-cards/daily`), üçüncü bağlantı **3. Tarihsel veri setleri** (`#/player-cards/historical`) görünümüdür. Mevcut annual/daily deep link'leri korunur; her sayfa kendi sezon, referans ve sayfalama seçimini ayrı tutar. Tarihsel görünüm seçim/önizleme, açık üretim başlatma ve çalışma/ilerleme takibi sunar; set ve oyuncu-gün ayrıntıları 17. görevde hazırlanacaktır.
 
 ### Sabit sezon kartlarını hazırlama
 
@@ -273,6 +273,16 @@ Sabit akışın sentetik fixture'ı `tests/mock-annual-cards.mjs` dosyasındadı
 
 Kaynak kapsamının doğrulanması, oyuncu-günlerin hesaplanıp yayımlandığı anlamına gelmez. Kaynak eksikliği, kalite engeli ve API hatası açıklamaları ayrı gösterilir; `—` bilinmeyen, `0` gerçek sıfırdır. Uygun önceki yayın yoksa ilgili sabit sezon kartı sayfasına gidilebilir; bu bağlantı üretim başlatmaz. Seçim değişimi, bağlantı kaybı ve seçenek yenileme eski önizlemeyi geçersizleştirir. Geç gelen başka sezon/sayfa veya başka kapsama ait yanıt yeni seçime uygulanmaz.
 
-Bu sayfa `GET /api/player-cards/historical-options` ve `GET /api/player-cards/historical-jobs/preview` kullanır. Sayfa açılışı, seçim ve yenileme POST göndermez; üretim başlatma, iptal/retry ve iş takibi 16. görevde bağlanacaktır. Dataset/oyuncu ayrıntıları 17. görevde kalır. Yeni npm paketi veya DB migration gerekmez.
+Seçim ve önizleme `GET /api/player-cards/historical-options` ve `GET /api/player-cards/historical-jobs/preview` kullanır. Sayfa açılışı, seçim ve yenileme POST göndermez. Dataset/oyuncu ayrıntıları 17. görevde kalır. Yeni npm paketi veya DB migration gerekmez.
 
-Sentetik fixture `tests/mock-historical-cards.mjs` içindedir. Mock API'de `POST /__test` için `historical-ready`, `historical-no-references`, `historical-waiting-source`, `historical-blocked-quality`, `historical-existing-source`, `historical-delayed-references`, `historical-delayed-options`, `historical-delayed-preview`, `historical-mismatched-preview` ve `historical-error` senaryoları vardır. Fixture kaynak, dataset, iş ve oyuncu-gün sayaçlarını 0 tutar; tarihsel üretim POST'u kabul etmez ve gerçek DB veya kaynak isteği yapmaz. UI test/derleme ve tarayıcı doğrulama sonuçları [teknik belgede](../server/docs/architecture/tarihsel-oyuncu-veri-seti-ui-secim-ve-onizleme.md) tutulur.
+Sentetik fixture `tests/mock-historical-cards.mjs` içindedir. Mock API'de `POST /__test` için `historical-ready`, `historical-no-references`, `historical-waiting-source`, `historical-blocked-quality`, `historical-existing-source`, `historical-delayed-references`, `historical-delayed-options`, `historical-delayed-preview`, `historical-mismatched-preview` ve `historical-error` senaryoları vardır. Bu seçim/önizleme senaryoları kaynak, dataset, iş ve oyuncu-gün sayaçlarını 0 tutar; tarihsel üretim POST'u kabul etmez ve gerçek DB veya kaynak isteği yapmaz. UI test/derleme ve tarayıcı doğrulama sonuçları [teknik belgede](../server/docs/architecture/tarihsel-oyuncu-veri-seti-ui-secim-ve-onizleme.md) tutulur.
+
+### Tarihsel üretimi yönetme
+
+Başarılı kapsam kontrolünden sonra **Üretimi başlat**, seçili hazır kaynağı kullanır; ilk üretimde önizlemenin kaynak hash'iyle hazırlama isteği oluşturur. **Kaynağı yenileyerek üret**, son önizlemedeki sürümü seçerek kaynak hazırlığı ve veri seti üretimini başlatır. İçerik değişmişse ayrı sürüm oluşur; önceki yayımlar korunur. Ekranı açmak veya bağlantıyı yenilemek üretim başlatmaz.
+
+**Tarihsel üretim çalışmaları** bölümü sezon/durum filtresi ve 25/50/100 satırlık sayfalarla geçmişi okur. `jobId`, `jobPage`, `jobPageSize`, `jobStatus` URL'de korunur. Çalışma seçildiğinde kendi sezonu, sabit referansı, tarih aralığı, hazır gün/oyuncu-gün sayıları, checkpoint ve hata açıklaması görünür. Kaynak bağlanmadan önce bilinmeyen hedefler `—` kalır. Hesaplamanın `prepared` olması henüz yayın değildir; `succeeded` ve yayımlanmış veri seti ayrı doğrulanır. İlerleme sayfa görünürken izlenir.
+
+**İptal iste**, işi güvenli durdurmaya yönlendirir; `cancel_requested` sırasında takip sürer. **Kaldığı yerden yeniden dene**, durmuş denemenin aynı frozen girdilerini kullanan child işi başlatır ve hazır günleri korur. Formun güncel seçimi eski işin girdilerini değiştirmez.
+
+Sonucu belirsiz kalan POST'un exact kapsamı ve anahtarı sekmenin oturum deposunda saklanır. Sayfa yenilendiğinde de **Aynı isteği yeniden gönder**, aynı payload/anahtarı kullanır; otomatik POST tekrarı yapılmaz. Gerçek üretimi kullanıcı UI'dan başlatır. Geliştirme mantığı, fixture senaryoları ve doğrulama sonuçları [UI üretim takibi belgesinde](../server/docs/architecture/tarihsel-oyuncu-veri-seti-ui-uretim-takibi.md) tutulur.

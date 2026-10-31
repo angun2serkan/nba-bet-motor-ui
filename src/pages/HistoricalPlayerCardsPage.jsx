@@ -4,6 +4,7 @@ import { historicalCardSelection, historicalPreviewMatches, historicalPreviewRan
   historicalSelectionKey, historicalSourceStatus } from '../historicalCards.js';
 import { paths } from '../routes.js';
 import Pagination from '../components/Pagination.jsx';
+import HistoricalProductionPanel from '../components/HistoricalProductionPanel.jsx';
 import '../historicalCards.css';
 
 const referencePageSize = 25;
@@ -155,7 +156,7 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
   const visibleDays = days.slice((query.page - 1) * query.pageSize, query.page * query.pageSize);
 
   return <div className="historical-cards-page">
-    <div className="section-heading"><div><h2>Tarihsel veri setleri</h2><p className="muted small">Geçmiş sezonun oyuncu-gün kapsamını kontrol edin.</p></div></div>
+    <div className="section-heading"><div><h2>Tarihsel veri setleri</h2><p className="muted small">Geçmiş sezonun kapsamını kontrol edin, oyuncu-gün üretimini başlatın ve izleyin.</p></div></div>
     <section className="panel historical-selection" aria-labelledby="historical-selection-title">
       <div className="section-heading"><h3 id="historical-selection-title">Sezon ve referans seçimi</h3><button type="button" className="secondary-button"
         disabled={!connected || catalogueLoading} onClick={refreshOptions}>Seçenekleri yenile</button></div>
@@ -232,5 +233,6 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
         <div><dt>Dondurulmuş kaynak</dt><dd>{preview.existingSourceId ? `#${preview.existingSourceId}` : 'Henüz oluşturulmamış'}</dd></div><div><dt>Saklanan veri kesiti</dt><dd>{preview.existingSnapshotId ? `#${preview.existingSnapshotId}` : 'Henüz oluşturulmamış'}</dd></div>
       </dl>{preview.inputHash && <p className="historical-source-hash"><span>Kaynak hash'i</span><code>{preview.inputHash}</code></p>}</details>}
     </section>}
+    <HistoricalProductionPanel api={api} connected={connected} query={query} onQueryChange={onQueryChange} preview={preview} selectionKey={scopeKey} />
   </div>;
 }
