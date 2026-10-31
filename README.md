@@ -227,9 +227,9 @@ API: `GET /api/players?search=...&seasonEndYear=2027&teamSeasonId=...&page=1&pag
 
 Temsilî tarayıcı kontrolü: yerel mock API’ye `POST /__test` gövdesi `{ "scenario": "players" }` gönderin. `#/players` 35 tekil oyuncuyu iki sayfada gösterir; #1 sezon içinde iki takımda görünür, DNP/inactive ve eksik istatistiği vardır; #2 yalnız depth chart oyuncusudur; #3 gerçek sıfır dakika/istatistik ile sıfır şut denemesini gösterir. #1 profilinin son 5/10 özeti sayfa değişiminde sabit kalır. `{ "scenario": "players-delayed" }` 2025–26 yanıtını geciktirir; hızlıca 2026–27’ye dönüldüğünde eski yanıt yeni seçimi değiştiremez. Fixture verileri sentetiktir ve gerçek DB’ye yazılmaz.
 
-## Oyuncu kartları: iki ayrı akış
+## Oyuncu kartları: üç ayrı görünüm
 
-Sol menüde **Oyuncu kartları**, ilk girişte **1. Sabit sezon kartları** (`#/player-cards/annual`) akışını açar. `#/player-cards` aynı ekrana yönlenir. Üstteki ikinci bağlantı **2. Günlük sezon içi veriler** (`#/player-cards/daily`) akışıdır; mevcut günlük deep link'leri korunur. İki sayfa kendi sezon/iş/yayın/kart ve sayfalama seçimini ayrı tutar.
+Sol menüde **Oyuncu kartları**, ilk girişte **1. Sabit sezon kartları** (`#/player-cards/annual`) akışını açar. `#/player-cards` aynı ekrana yönlenir. İkinci bağlantı **2. Günlük sezon içi veriler** (`#/player-cards/daily`), üçüncü bağlantı **3. Tarihsel veri setleri** (`#/player-cards/historical`) görünümüdür. Mevcut annual/daily deep link'leri korunur; her sayfa kendi sezon, referans ve sayfalama seçimini ayrı tutar. Tarihsel görünüm bu aşamada yalnız seçim ve önizleme sunar.
 
 ### Sabit sezon kartlarını hazırlama
 
@@ -264,3 +264,15 @@ Sentetik tarayıcı testi için mock API'yi ayrı portta başlatıp Vite `API_TA
 Sabit akışın sentetik fixture'ı `tests/mock-annual-cards.mjs` dosyasındadır. Mock API `POST /__test` için `annual` (başarı ve mevcut yayını üretimsiz inceleme), `annual-partial` (önceki yayını koruyup frozen retry), `annual-hold` (iptal), `annual-source-missing` (önizleme engeli) senaryolarını destekler. Annual/daily fixture'ları ortak aktif iş kuralını ve yeni annual yayının günlük referans seçeneklerinde görünmesini birlikte taklit eder. Fixture'lar hiçbir gerçek DB veya kaynak isteği yapmaz.
 
 29 Ekim 2026 UI doğrulaması: **116 Node testi ve production build geçti**. Yedi yeni annual kontrolü ilk arşiv sezonunda önceki kart gerekmemesi, devam eden sezon sınırı, route/API sözleşmeleri, salt okunur açılış/önizleme, yayınların korunması, partial/retry/cancel annual → daily referans geçişini ve kaynak hazırlığında polling/aktif iş engelinin sürmesini doğrular. Gerçek backend'de üretim başlatılmadı.
+
+### Tarihsel veri seti kapsamını inceleme
+
+**3. Tarihsel veri setleri** → `#/player-cards/historical` ekranında tamamlanmış hedef sezonu, hemen önceki sezonun tam sabit yayınını ve tarih aralığını seçin. Referans yayını otomatik latest seçilmez. Önceki yayınlar 25'er kayıt gösterilir; seçili kimlik başka sayfada olsa da korunur. URL'deki `seasonEndYear`, `referencePublicationId`, `fromDate`, `toDate`, `referencePage`, `page` ve `pageSize` seçimleri geri/ileri ve yenilemede taşır.
+
+**Kapsamı kontrol et** yalnız kaynak hazırlığını okur. Sonuçta seçilen aralığın maç günü, maç, inceleme nedeniyle dışlanan maç ve beklenen oyuncu-gün sayıları; 25/50/100 satırlık maç günü tablosu ve kaynak açıklamaları bulunur. **Sezon kaynağının tamamı** ayrı açılır: bu sayıların tüm kaynak sezonuna ait olduğu, seçili bir hafta veya ayın sayısı olmadığı belirtilir. Gün başında bilinen oyuncu sayısı yalnız o gün maç yapan takımların kadrosu değildir; önceki annual oyuncuları ve daha önce gözlenmiş oyuncuları kapsar.
+
+Kaynak kapsamının doğrulanması, oyuncu-günlerin hesaplanıp yayımlandığı anlamına gelmez. Kaynak eksikliği, kalite engeli ve API hatası açıklamaları ayrı gösterilir; `—` bilinmeyen, `0` gerçek sıfırdır. Uygun önceki yayın yoksa ilgili sabit sezon kartı sayfasına gidilebilir; bu bağlantı üretim başlatmaz. Seçim değişimi, bağlantı kaybı ve seçenek yenileme eski önizlemeyi geçersizleştirir. Geç gelen başka sezon/sayfa veya başka kapsama ait yanıt yeni seçime uygulanmaz.
+
+Bu sayfa `GET /api/player-cards/historical-options` ve `GET /api/player-cards/historical-jobs/preview` kullanır. Sayfa açılışı, seçim ve yenileme POST göndermez; üretim başlatma, iptal/retry ve iş takibi 16. görevde bağlanacaktır. Dataset/oyuncu ayrıntıları 17. görevde kalır. Yeni npm paketi veya DB migration gerekmez.
+
+Sentetik fixture `tests/mock-historical-cards.mjs` içindedir. Mock API'de `POST /__test` için `historical-ready`, `historical-no-references`, `historical-waiting-source`, `historical-blocked-quality`, `historical-existing-source`, `historical-delayed-references`, `historical-delayed-options`, `historical-delayed-preview`, `historical-mismatched-preview` ve `historical-error` senaryoları vardır. Fixture kaynak, dataset, iş ve oyuncu-gün sayaçlarını 0 tutar; tarihsel üretim POST'u kabul etmez ve gerçek DB veya kaynak isteği yapmaz. UI test/derleme ve tarayıcı doğrulama sonuçları [teknik belgede](../server/docs/architecture/tarihsel-oyuncu-veri-seti-ui-secim-ve-onizleme.md) tutulur.

@@ -37,6 +37,13 @@ export function createApi(baseUrl = '') {
     return data;
   }
   return {
+    historicalCardOptions: (filters = {}, signal) => {
+      const params = new URLSearchParams(['seasonEndYear', 'page', 'pageSize']
+        .filter(key => filters[key] !== '' && filters[key] != null).map(key => [key, filters[key]]));
+      return request(`/api/player-cards/historical-options${params.size ? `?${params}` : ''}`, { signal });
+    },
+    previewHistoricalCards: (filters, signal) => request(`/api/player-cards/historical-jobs/preview?${new URLSearchParams(
+      ['seasonEndYear', 'referencePublicationId', 'fromDate', 'toDate'].map(key => [key, filters[key]]))}`, { signal }),
     annualCardOptions: signal => request('/api/player-cards/annual-options', { signal }),
     previewAnnualCards: (seasonEndYear, signal) => request(`/api/player-cards/annual-jobs/preview?${new URLSearchParams({ seasonEndYear })}`, { signal }),
     annualCardJobs: signal => request('/api/player-cards/annual-jobs?limit=25', { signal }),

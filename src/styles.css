@@ -352,7 +352,7 @@ a:focus-visible { outline: 3px solid #ffc49c; outline-offset: 3px; }
 @media (max-width: 550px) { .player-heading .section-heading, .players-page .section-heading, .player-season-content .section-heading { flex-wrap: wrap; align-items: flex-start; } .player-heading h2 { font-size: 23px; } .player-season-controls { gap: 14px; } .player-season-controls label { flex: 1 1 135px; width: auto; } .player-metric { padding: 11px 9px; } .player-metric-grid { gap: 7px; } .player-metric strong { font-size: 23px; } }
 
 /* Daily player-card work is separate from the source-import coordinator. */
-.player-card-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; }
+.player-card-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; }
 .player-card-tabs a { display: grid; gap: 5px; padding: 16px 18px; color: #526278; background: #fff; border: 1px solid #dce3eb; border-radius: 9px; text-decoration: none; }
 .player-card-tabs a[aria-current="page"] { color: #91431e; border-color: #dfaa8d; background: #fff5ec; }
 .player-card-tabs strong { font-size: 14px; }

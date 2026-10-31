@@ -1,0 +1,51 @@
+.historical-cards-page > .section-heading { align-items: flex-start; }
+.historical-cards-page .panel > .muted { margin-top: 8px; }
+.historical-cards-page .section-heading h3 { margin: 0; }
+.historical-cards-page .section-heading { flex-wrap: wrap; }
+.historical-season-label { max-width: 350px; margin-top: 20px; }
+.historical-references { margin-top: 22px; padding-top: 16px; border-top: 1px solid #e7ecf2; }
+.historical-references legend { padding: 0 8px 0 0; font-size: 14px; font-weight: 650; }
+.historical-references > .table-scroll { margin-top: 12px; }
+.historical-reference-table { min-width: 560px; }
+.historical-reference-table th, .historical-reference-table td { padding: 12px; }
+.historical-reference-table label { display: flex; align-items: center; gap: 10px; cursor: pointer; white-space: nowrap; }
+.historical-reference-table input[type='radio'] { width: 17px; height: 17px; margin: 0; padding: 0; flex: 0 0 17px; accent-color: #bf5020; }
+.historical-selected-reference { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px 15px; margin-top: 14px; padding: 10px 12px; border-radius: 7px; background: #fff6ee; font-size: 13px; color: #804326; }
+.historical-selected-reference span { font-size: 12px; }
+.historical-references .notice .text-button { display: inline-block; margin-top: 8px; color: #8b4d16; font-size: 13px; }
+.historical-date-form { margin-top: 22px; padding-top: 20px; border-top: 1px solid #e7ecf2; }
+.historical-date-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 280px)); gap: 18px; }
+.historical-preview h3 { scroll-margin-top: 22px; }
+.historical-preview h3:focus { outline: 3px solid #ffc49c; outline-offset: 5px; border-radius: 2px; }
+.historical-scope-ready { color: #236947; background: #f0f9f3; border-color: #c9e6d4; }
+.historical-range-metrics > div { min-width: 0; }
+.historical-range-metrics span { min-height: 36px; }
+.historical-range-metrics strong { overflow-wrap: anywhere; }
+.historical-day-scroll { margin-top: 17px; }
+.historical-day-table { min-width: 540px; }
+.historical-source-summary { margin-top: 18px; padding-top: 5px; border-top: 1px solid #e7ecf2; }
+.historical-source-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.historical-source-counts > div { padding: 10px 12px; min-width: 0; background: #f8fafc; border: 1px solid #edf0f4; border-radius: 6px; }
+.historical-source-counts dt { color: #687589; font-size: 12px; }
+.historical-source-counts dd { margin: 4px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.historical-source-hash { display: grid; gap: 4px; color: #687589; }
+.historical-source-hash code { font-size: 12px; overflow-wrap: anywhere; color: #344357; }
+.historical-warnings ul { padding-left: 20px; font-size: 13px; margin-bottom: 0; }
+.historical-warnings li { margin-bottom: 7px; overflow-wrap: anywhere; }
+@media (max-width: 800px) {
+  .historical-preview h3 { scroll-margin-top: 74px; }
+}
+@media (max-width: 700px) {
+  .historical-cards-page .historical-range-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .historical-range-metrics > div:nth-child(2) { border-right: 0; }
+  .historical-range-metrics > div:nth-child(-n+2) { border-bottom: 1px solid #e9edf2; }
+  .historical-source-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 550px) {
+  .historical-season-label { max-width: none; }
+  .historical-date-fields { grid-template-columns: minmax(0, 1fr); gap: 13px; }
+  .historical-selection > .section-heading { align-items: stretch; }
+  .historical-selection > .section-heading .secondary-button { width: 100%; }
+  .historical-source-counts { grid-template-columns: minmax(0, 1fr); }
+  .historical-selected-reference { align-items: flex-start; flex-direction: column; }
+}

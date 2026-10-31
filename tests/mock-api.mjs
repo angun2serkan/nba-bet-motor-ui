@@ -7,6 +7,7 @@ import { createTeamsFixture } from './mock-teams.mjs';
 import { createPlayersFixture } from './mock-players.mjs';
 import { createPlayerCardsFixture } from './mock-player-cards.mjs';
 import { createAnnualCardsFixture } from './mock-annual-cards.mjs';
+import { createHistoricalCardsFixture } from './mock-historical-cards.mjs';
 import { createNbaFixture } from './mock-nba.mjs';
 import { localIssues, reviewFields } from '../src/reviews.js';
 let scenario = 'success';
@@ -253,6 +254,7 @@ const teamPages = createTeamsFixture({ getLayout: teamId => depth.readLayout(tea
 const playerPages = createPlayersFixture({ getGame: game });
 const playerCards = createPlayerCardsFixture({ otherActive: () => annualCards.active(), getAnnualReferences: () => annualCards.references() });
 const annualCards = createAnnualCardsFixture({ otherActive: () => playerCards.active() });
+const historicalCards = createHistoricalCardsFixture();
 export function fixtureRunDetail(run) {
   if (!run) return null;
   const blocked = /HTTP\s*403/i.test(run.errorText || '');
@@ -269,6 +271,7 @@ const server = http.createServer(async (request, response) => {
     nba.reset(control);
     playerCards.reset(control);
     annualCards.reset(control);
+    historicalCards.reset(control);
     if (control.scenario) { scenario = control.scenario; nbaAccessRecovered = false; listing.reset(); clearTimeout(finishTimer); current = null; available = !!control.available; }
     if (typeof control.nbaAccessRecovered === 'boolean') nbaAccessRecovered = control.nbaAccessRecovered;
     if (control.scenario) {
@@ -287,6 +290,11 @@ const server = http.createServer(async (request, response) => {
   }
   requests.push({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body: body ? JSON.parse(body) : null });
   if (url.pathname === '/health/database') { response.writeHead(scenario === 'offline' ? 503 : 200, { 'Content-Type': 'text/plain' }); return response.end(scenario === 'offline' ? 'Unhealthy' : 'Healthy'); }
+  const historicalResult = historicalCards.handle(request.method, url);
+  if (historicalResult) {
+    if (historicalResult.delayMs) return setTimeout(() => respond(response, historicalResult.status, historicalResult.body), historicalResult.delayMs);
+    return respond(response, historicalResult.status, historicalResult.body);
+  }
   const cardResult = annualCards.handle(request.method, url, body ? JSON.parse(body) : null) || playerCards.handle(request.method, url, body ? JSON.parse(body) : null);
   if (cardResult) return respond(response, cardResult.status, cardResult.body);
   if (url.pathname === '/api/scraping/active-run') return respond(response, 200, { run: depth.active() || (current?.status === 'running' ? { runId: current.runId, jobType: 'box_scores', status: current.status, executionState: current.executionState, canCancel: current.canCancel } : null) });

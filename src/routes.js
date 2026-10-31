@@ -6,6 +6,7 @@ export const paths = {
   players: '/players', playerDetail: '/players/detail',
   dailyCards: '/player-cards/daily',
   annualCards: '/player-cards/annual',
+  historicalCards: '/player-cards/historical',
 };
 const common = { seasonEndYear: '', team: '', page: 1, pageSize: 25 };
 const definitions = {
@@ -13,6 +14,7 @@ const definitions = {
   [paths.players]: { seasonEndYear: '', search: '', teamSeasonId: null, page: 1, pageSize: 25 },
   [paths.dailyCards]: { seasonEndYear: '', fromDate: '', toDate: '', asOfDateExclusive: '', annualPublicationId: null, jobId: null, publicationId: null, stateId: null, page: 1, pageSize: 25 },
   [paths.annualCards]: { seasonEndYear: '', jobId: null, publicationId: null, cardId: null, page: 1, pageSize: 25 },
+  [paths.historicalCards]: { seasonEndYear: '', referencePublicationId: null, fromDate: '', toDate: '', referencePage: 1, page: 1, pageSize: 25 },
   [paths.playerDetail]: { playerId: null, seasonEndYear: '', teamSeasonId: null, page: 1, pageSize: 10, returnTo: '' },
   [paths.teamDetail]: { franchiseId: null, seasonEndYear: '', page: 1, pageSize: 5, versionId: null },
   [paths.gameDetail]: { gameId: null, scopeNo: 0, sourceImportId: null, franchiseId: null, seasonEndYear: '', page: 1, pageSize: 5, versionId: null, returnTo: '' },
@@ -33,12 +35,12 @@ export function normalizeQuery(path, values = {}, depth = 0) {
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
     const value = values[key];
     if (value == null || value === '') return [key, fallback];
-    if (key === 'page' || key === 'importPage') return [key, positive(value, 1, 100000)];
+    if (key === 'page' || key === 'importPage' || key === 'referencePage') return [key, positive(value, 1, 100000)];
     if (key === 'pageSize' || key === 'importPageSize') {
       const sizes = path === paths.playerDetail ? [10, 25, 50] : [paths.teamDetail, paths.gameDetail].includes(path) ? [5, 10, 25] : [25, 50, 100];
       return [key, sizes.includes(Number(value)) ? Number(value) : fallback];
     }
-    if (key === 'seasonEndYear') return [key, positive(value, '', 9999) >= 1947 ? String(Number(value)) : ''];
+    if (key === 'seasonEndYear') return [key, positive(value, '', path === paths.historicalCards ? 9998 : 9999) >= 1947 ? String(Number(value)) : ''];
     if (key === 'scopeNo') return [key, Number(value) === 0 ? 0 : positive(value, 0, 99)];
     if (key.endsWith('Id')) return [key, positive(value, null)];
     if (key === 'returnTo') return [key, depth < 3 ? normalizeReturnTo(value, depth + 1) : ''];
