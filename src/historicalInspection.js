@@ -1,4 +1,5 @@
 export const historicalModelReadVersion = 'historical-model-read-v1';
+export const historicalFullReviewExclusion = dataset => dataset?.contractVersion === 'historical-player-day-v2';
 const id = value => Number.isSafeInteger(value) && value > 0;
 const count = value => Number.isSafeInteger(value) && value >= 0;
 const text = value => typeof value === 'string' && value.length > 0;
@@ -53,17 +54,21 @@ export function historicalDaysMatch(response, dataset) {
     && response.days.items.every(day => historicalDayMatches(day, dataset));
 }
 
-export function historicalPlayerRowMatches(row) {
+export function historicalPlayerRowMatches(row, dataset) {
+  const excludedCountMatches = historicalFullReviewExclusion(dataset)
+    ? row?.coverageStatus === 'review_games_excluded' ? row.excludedPlayerGames === null
+      : row?.coverageStatus === 'complete' && row.excludedPlayerGames === 0
+    : count(row?.excludedPlayerGames);
   return Boolean(id(row?.playerDayId) && id(row.playerId) && (row.annualCardId == null || id(row.annualCardId))
     && hash(row.inputHash) && hash(row.resultHash) && text(row.status) && text(row.coverageStatus)
-    && count(row.includedPlayerGames) && count(row.excludedPlayerGames)
+    && count(row.includedPlayerGames) && excludedCountMatches
     && (row.daysSinceLastObservation == null || count(row.daysSinceLastObservation))
     && (row.daysSinceLastParticipation == null || count(row.daysSinceLastParticipation)));
 }
 
 export function historicalPlayersMatch(response, dataset, date) {
   return envelopeMatches(response, dataset) && historicalDayMatches(response.day, dataset, date)
-    && historicalInspectionPage(response.players) && response.players.items.every(historicalPlayerRowMatches);
+    && historicalInspectionPage(response.players) && response.players.items.every(row => historicalPlayerRowMatches(row, dataset));
 }
 
 export function historicalInspectionHalf(window, half) {
@@ -92,7 +97,7 @@ export function historicalPlayerDetailMatches(response, dataset, date, playerId)
   if (!header || !immutableFields.every(field => header[field] === dataset[field])
     || !timestamp(header.publishedAt) || Date.parse(header.publishedAt) !== Date.parse(dataset.publishedAt)
     || value?.datasetId !== dataset.datasetId || value.playerId !== playerId || value.asOfDateExclusive !== date
-    || !historicalPlayerRowMatches(value) || (value.referenceSeasonEndYear != null && value.referenceSeasonEndYear !== dataset.seasonEndYear - 1)
+    || !historicalPlayerRowMatches(value, dataset) || (value.referenceSeasonEndYear != null && value.referenceSeasonEndYear !== dataset.seasonEndYear - 1)
     || !['available', 'annual_reference_missing'].includes(value.referenceStatus)) return false;
   if (value.annualCardId == null ? value.referenceStatus !== 'annual_reference_missing' || value.referenceSeasonEndYear != null
     : value.referenceStatus !== 'available' || value.referenceSeasonEndYear !== dataset.seasonEndYear - 1) return false;

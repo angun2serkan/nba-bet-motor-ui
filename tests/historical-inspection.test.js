@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createApi } from '../src/api.js';
 import { paths, parseRoute, routeHref } from '../src/routes.js';
 import { historicalDatasetMatches, historicalDaysMatch, historicalDayMatches, historicalPlayersMatch,
-  historicalPlayerDetailMatches, historicalNumericReady, historicalInspectionHalf } from '../src/historicalInspection.js';
+  historicalPlayerDetailMatches, historicalPlayerRowMatches, historicalNumericReady, historicalInspectionHalf } from '../src/historicalInspection.js';
 import { createHistoricalInspectionFixture } from './mock-historical-inspection.mjs';
 
 const url = path => new URL(`http://fixture/api/player-cards/historical-datasets${path}`);
@@ -186,4 +186,50 @@ test('mismatched fixture metadata and numeric provenance are rejected rather tha
   assert.equal(historicalDatasetMatches(read(value, '/831').body, 831), false);
   value.reset({ scenario: 'historical-inspection-mismatched-detail' }); const { dataset, detail } = bundle(value);
   assert.equal(historicalDatasetMatches(dataset, 831), true); assert.equal(historicalPlayerDetailMatches(detail, dataset, '2025-10-22', 5001), false);
+});
+
+test('full exclusion keeps v2 player exclusion counts unknown after an excluded past game while legacy remains exact', () => {
+  const value = fixture('historical-inspection-full-exclusion');
+  const current = bundle(value, 831, '2025-10-24'), older = bundle(value, 801, '2025-10-24');
+  assert.equal(current.dataset.contractVersion, 'historical-player-day-v2');
+  assert.equal(historicalDaysMatch(current.days, current.dataset), true);
+  assert.equal(historicalPlayersMatch(current.players, current.dataset, '2025-10-24'), true);
+  assert.equal(historicalPlayerDetailMatches(current.detail, current.dataset, '2025-10-24', 5001), true);
+  assert.equal(current.players.players.items[0].excludedPlayerGames, null);
+  assert.equal(current.detail.value.excludedPlayerGames, null);
+  assert.equal(current.detail.value.coverageStatus, 'review_games_excluded');
+  assert.equal(current.players.players.total, 30);
+  assert.equal(read(value, '/831/days/2025-10-24/players?playerId=5031').body.players.total, 0);
+  assert.equal(older.dataset.contractVersion, 'historical-player-day-v1');
+  assert.equal(older.detail.value.excludedPlayerGames, 0);
+  assert.equal(historicalPlayerDetailMatches(older.detail, older.dataset, '2025-10-24', 5001), true);
+  assert.equal(read(value, '/801/days/2025-10-24/players/5031').body.value.excludedPlayerGames, 1);
+});
+
+test('v2 count masks reject invented zero, missing fields and null on legacy or complete history', () => {
+  const value = fixture('historical-inspection-full-exclusion'), current = bundle(value, 831, '2025-10-24');
+  const row = current.players.players.items[0];
+  assert.equal(historicalPlayerRowMatches(row, current.dataset), true);
+  for (const excludedPlayerGames of [0, 1, undefined, -1]) {
+    const wrong = structuredClone(current.detail); wrong.value.excludedPlayerGames = excludedPlayerGames;
+    assert.equal(historicalPlayerDetailMatches(wrong, current.dataset, '2025-10-24', 5001), false);
+    assert.equal(historicalPlayerRowMatches({ ...row, excludedPlayerGames }, current.dataset), false);
+  }
+  const old = bundle(value, 801, '2025-10-24'); old.detail.value.excludedPlayerGames = null;
+  assert.equal(historicalPlayerDetailMatches(old.detail, old.dataset, '2025-10-24', 5001), false);
+  const before = bundle(value, 831, '2025-10-22');
+  assert.equal(historicalPlayerRowMatches({ ...before.players.players.items[0], excludedPlayerGames: null }, before.dataset), false);
+});
+
+test('excluded game on the selected or a future day cannot mark an earlier player prefix unknown', () => {
+  const value = fixture('historical-inspection-full-exclusion');
+  for (const date of ['2025-10-22', '2025-10-23']) {
+    const before = bundle(value, 831, date);
+    assert.equal(before.detail.value.excludedPlayerGames, 0);
+    assert.equal(before.detail.value.coverageStatus, 'complete');
+    assert.equal(historicalPlayerDetailMatches(before.detail, before.dataset, date, 5001), true);
+    assert.equal(before.detail.value.issues.some(issue => issue.code === 'full_review_games_excluded'), false);
+  }
+  assert.equal(read(value, '/831/days/2025-10-23').body.excludedGameCount, 1);
+  assert.equal(bundle(value, 831, '2025-10-24').detail.value.issues.some(issue => issue.code === 'full_review_games_excluded'), true);
 });

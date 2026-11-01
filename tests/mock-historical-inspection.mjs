@@ -8,6 +8,8 @@ export function createHistoricalInspectionFixture() {
   const previousDate = date => new Date(Date.parse(`${date}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);
   const isInspection = () => scenario.startsWith('historical-inspection-');
   const incomplete = () => ['historical-inspection-building', 'historical-inspection-pending'].includes(scenario);
+  const fullExclusion = id => scenario === 'historical-inspection-full-exclusion' && id !== 801;
+  const playerCount = id => fullExclusion(id) ? 30 : 31;
   const page = (rows, url) => {
     const page = Number(url.searchParams.get('page') || 1), pageSize = Number(url.searchParams.get('pageSize') || 25);
     if (!Number.isInteger(page) || page < 1 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return null;
@@ -21,9 +23,9 @@ export function createHistoricalInspectionFixture() {
       sourceId: id - 100, snapshotId: id - 200, sourceHash: hash(id + 10000),
       referencePublicationId: reference, referenceManifestHash: hash(reference), profileId: 501,
       profileHash: hash(501), profileVersion: 'daily-state-v2', calculatorVersion: 'player-cards-calculator-v1',
-      numericContractVersion: 'decimal-mathpow-v1', contractVersion: 'historical-player-day-v1',
+      numericContractVersion: 'decimal-mathpow-v1', contractVersion: fullExclusion(id) ? 'historical-player-day-v2' : 'historical-player-day-v1',
       datasetHash: hash(id), status: published ? 'published' : 'building', expectedDayCount: 36,
-      expectedPlayerDayCount: 1116, readyDayCount: published ? 36 : 1, readyPlayerDayCount: published ? 1116 : 31,
+      expectedPlayerDayCount: playerCount(id) * 36, readyDayCount: published ? 36 : 1, readyPlayerDayCount: published ? playerCount(id) * 36 : playerCount(id),
       createdAt: '2026-10-30T12:00:00Z', publishedAt: published ? '2026-10-31T12:00:00Z' : null,
       manifestHash: published ? hash(id + 20000) : null, publicationJobId: published ? id + 30000 : null };
   }
@@ -33,7 +35,7 @@ export function createHistoricalInspectionFixture() {
       const failed = !ready && index === 1;
       return { datasetId: value.datasetId, asOfDateExclusive: dateAt(index), gameCount: 1 + index % 3,
         excludedGameCount: index === 1 ? 1 : 0, status: ready ? 'ready' : failed ? 'failed' : 'pending',
-        expectedPlayerCount: ready ? 31 : null, storedPlayerCount: ready ? 31 : 0,
+        expectedPlayerCount: ready ? playerCount(value.datasetId) : null, storedPlayerCount: ready ? playerCount(value.datasetId) : 0,
         readyAt: ready ? '2026-10-31T11:00:00Z' : null, errorCode: failed ? 'historical_day_failed' : null,
         message: failed ? 'Gün tamamlanamadı; bekleyen kapsam korunuyor.' : null };
     });
@@ -42,15 +44,16 @@ export function createHistoricalInspectionFixture() {
     if (day.status !== 'ready') return [];
     return Array.from({ length: 31 }, (_, index) => {
       const playerId = 5001 + index, missing = index === 28 || index === 30, empty = index >= 29;
+      const v2 = fullExclusion(value.datasetId), excludedPrefix = v2 && day.asOfDateExclusive > dateAt(1);
       return { playerDayId: value.datasetId * 100000 + Number(day.asOfDateExclusive.replaceAll('-', '')) * 100 + index,
         playerId, playerName: `Örnek Oyuncu ${String(index + 1).padStart(2, '0')}`,
         annualCardId: missing ? null : 6001 + index, status: index === 30 ? 'no_usable_history' : index === 29 ? 'empty_current_season' : 'ready',
-        coverageStatus: index === 28 || index === 30 ? 'partial_coverage' : 'ready',
-        includedPlayerGames: empty ? 0 : 24, excludedPlayerGames: missing ? 1 : 0,
+        coverageStatus: v2 ? excludedPrefix ? 'review_games_excluded' : 'complete' : index === 28 || index === 30 ? 'partial_coverage' : 'ready',
+        includedPlayerGames: empty ? 0 : 24, excludedPlayerGames: v2 ? excludedPrefix ? null : 0 : missing ? 1 : 0,
         daysSinceLastObservation: empty ? null : 1, daysSinceLastParticipation: empty ? null : 2,
         inputHash: hash(playerId + value.datasetId), resultHash: hash(playerId + value.datasetId + 10000),
         calculatedAt: '2026-10-31T11:00:00Z' };
-    });
+    }).filter(player => !fullExclusion(value.datasetId) || player.playerId !== 5031);
   }
   function ratio(numerator, denominator, validGames, weightedScale = 0.7) {
     return { value: denominator > 0 && numerator != null ? numerator / denominator : null,
@@ -104,7 +107,8 @@ export function createHistoricalInspectionFixture() {
         teamStints: player.includedPlayerGames === 0 ? [] : [
           { sequence: 1, franchiseId: 11, teamSeasonIds: [111], firstObservedDate: '2025-10-01', lastObservedDate: '2025-10-11', gamesObserved: 10, gamesPlayed: 8 },
           { sequence: 2, franchiseId: 22, teamSeasonIds: [222], firstObservedDate: '2025-10-12', lastObservedDate: previousDate(day.asOfDateExclusive), gamesObserved: 18, gamesPlayed: 16 }],
-        issues: player.annualCardId ? [{ code: 'pending_review_game_excluded', gameId: 9005 }] : [{ code: 'annual_reference_missing' }, { code: 'pending_review_game_excluded', gameId: 9005 }] } };
+        issues: fullExclusion(value.datasetId) ? [...(player.annualCardId ? [] : [{ code: 'annual_reference_missing' }]), ...(player.excludedPlayerGames === null ? [{ code: 'full_review_games_excluded', detail: '1' }] : [])]
+          : player.annualCardId ? [{ code: 'pending_review_game_excluded', gameId: 9005 }] : [{ code: 'annual_reference_missing' }, { code: 'pending_review_game_excluded', gameId: 9005 }] } };
     if (scenario === 'historical-inspection-mismatched-detail') response.dataset.profileHash = hash(99999);
     return response;
   }

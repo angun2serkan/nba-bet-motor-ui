@@ -34,7 +34,7 @@ export function metricLabel(key) {
   return kind ? `${base} · ${({ perGame: 'maç başı', weightedPerGame: 'ağırlıklı maç başı', ratio: 'oran', weightedRatio: 'ağırlıklı oran', smoothedRatio: 'dengelenmiş oran' }[kind] || kind)}` : base;
 }
 export function cardIssueText(issue) {
-  const labels = { same_date_roster_order_ambiguous: 'Aynı gündeki maçların sırası belirsiz.', team_stints_unavailable_same_date: 'Aynı gün takım değişimi nedeniyle takım dönemleri gösterilemiyor.', duration_exceeds_period: 'Dönem sınırını aşan süre hesaplamaya alınmadı.', game_excluded_pending_review: 'İnceleme bekleyen maç hesaplamaya alınmadı.', pending_review_game_excluded: 'İnceleme bekleyen maç hesaplamaya alınmadı.', annual_reference_missing: 'Önceki sezon referansı bulunmuyor.', incomplete_period_coverage: 'Dönem kapsamı eksik.', missing_period: 'Dönem verisi eksik.' };
+  const labels = { same_date_roster_order_ambiguous: 'Aynı gündeki maçların sırası belirsiz.', team_stints_unavailable_same_date: 'Aynı gün takım değişimi nedeniyle takım dönemleri gösterilemiyor.', duration_exceeds_period: 'Dönem sınırını aşan süre hesaplamaya alınmadı.', game_excluded_pending_review: 'İnceleme bekleyen maç hesaplamaya alınmadı.', pending_review_game_excluded: 'İnceleme bekleyen maç hesaplamaya alınmadı.', full_review_games_excluded: 'İnceleme bekleyen maçların istatistikleri ve kadroları tamamen dışlandı; oyuncuya ait dışlanan gözlem sayısı bilinmiyor.', annual_reference_missing: 'Önceki sezon referansı bulunmuyor.', incomplete_period_coverage: 'Dönem kapsamı eksik.', missing_period: 'Dönem verisi eksik.' };
   return labels[issue.code] || issue.code;
 }
 

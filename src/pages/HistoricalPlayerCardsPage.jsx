@@ -164,6 +164,7 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
       <div className="section-heading"><h3 id="historical-selection-title">Sezon ve referans seçimi</h3><button type="button" className="secondary-button"
         disabled={!connected || catalogueLoading} onClick={refreshOptions}>Seçenekleri yenile</button></div>
       <p className="muted small">Önceki sezonun sabit oyuncu kartları referans alınır. Seçilen günün geçmişi yalnız o günden önceki maçlardan oluşur.</p>
+      <p className="form-help">Yeni üretimde inceleme bekleyen maçların istatistikleri ve kadro gözlemleri tamamen dışlanır. Bu maçlar oyuncu formuna, katılımına ve oyuncu evrenine katkı yapmaz; eksik kadro sıfır performans veya oynamadı sayılmaz.</p>
       <ErrorNotice message={catalogueError} />
       {catalogueLoading && <p className="muted small" role="status">Sezon seçenekleri yükleniyor…</p>}
       <label className="field historical-season-label">Hedef sezon<select value={query.seasonEndYear} disabled={!connected || catalogueLoading} onChange={event => {
@@ -225,7 +226,7 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
         {!days.length && <p className="empty">Seçilen aralıkta maç günü bulunmuyor.</p>}
         <Pagination data={{ page: query.page, pageSize: query.pageSize, total: days.length }} loading={!connected}
           onPage={page => onQueryChange({ page })} onPageSize={pageSize => onQueryChange({ pageSize, page: 1 })} />
-        <p className="form-help">Oyuncu sayısı, önceki sabit yayındaki ve bu günden önce gözlenmiş oyuncuları kapsar; yalnız o gün maç yapan takımların kadrosu değildir.</p>
+        <p className="form-help">Oyuncu sayısı, önceki sabit yayındaki ve bu günden önce dahil edilen maçlarda gözlenmiş oyuncuları kapsar; yalnız o gün maç yapan takımların kadrosu değildir. İnceleme bekleyen maçların istatistikleri ve kadro gözlemleri tamamen dışlanır.</p>
         <details className="historical-source-summary"><summary>Sezon kaynağının tamamı</summary><dl className="historical-source-counts">
           <div><dt>Sezonun toplam maçı</dt><dd>{integer(preview.coverage.seasonGameCount)}</dd></div><div><dt>Dahil edilen sezon maçı</dt><dd>{integer(preview.coverage.includedSeasonGameCount)}</dd></div>
           <div><dt>Dışlanan sezon maçı</dt><dd>{integer(preview.coverage.excludedSeasonGameCount)}</dd></div><div><dt>Oyuncu-maç gözlemi</dt><dd>{integer(preview.coverage.observationCount)}</dd></div><div><dt>Sezonda gözlenen oyuncu</dt><dd>{integer(preview.coverage.seasonRosterPlayerCount)}</dd></div>
