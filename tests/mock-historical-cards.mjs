@@ -2,6 +2,7 @@
 export function createHistoricalCardsFixture({ now = Date.now } = {}) {
   let scenario = 'historical-ready';
   let production = new Map(), requests = new Map(), nextId = 1001;
+  let cleanupData = new Map(), cleanupReceipts = new Map();
   const ok = body => ({ status: 200, body: structuredClone(body) });
   const error = (status, detail) => ({ status, body: { title: 'Historical read failed', detail } });
   const knownYears = [2027, 2026, 2025, 2024];
@@ -124,6 +125,20 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
   }
   function seed() {
     production = new Map(); requests = new Map(); nextId = 1001;
+    cleanupData = new Map(); cleanupReceipts = new Map();
+    if (scenario === 'historical-production-cleanup') {
+      const body = { seasonEndYear: 2026, referencePublicationId: 2631, fromDate: '2025-10-22', toDate: '2025-10-24', sourceId: 701 };
+      const first = makeJob({ ...body, idempotencyKey: 'cleanup-old' }, 'frozen');
+      Object.assign(first, { _fixed: true, status: 'failed', readyDayCount: 2, readyPlayerDayCount: 6, completedAt: isoTime(now()), lastCompletedDate: '2025-10-23' });
+      const retry = makeJob({ ...body, idempotencyKey: 'cleanup-retry' }, 'frozen', first);
+      Object.assign(retry, { _fixed: true, status: 'failed', readyDayCount: 2, readyPlayerDayCount: 6, completedAt: isoTime(now()), lastCompletedDate: first.lastCompletedDate });
+      const published = makeJob({ ...body, idempotencyKey: 'cleanup-protected' }, 'frozen');
+      Object.assign(published, { _fixed: true, datasetId: 802, status: 'succeeded', datasetStatus: 'published', manifestHash: 'a'.repeat(64) });
+      for (const row of [first, retry, published]) production.set(row.jobId, row);
+      cleanupData.set(801, { days: 2, playerDays: 6, windows: 24, halves: 48 });
+      cleanupData.set(802, { days: 3, playerDays: 9, windows: 36, halves: 72 });
+      return;
+    }
     if (!['historical-production-retry', 'historical-production-capturing', 'historical-production-prepared', 'historical-production-history', 'historical-production-delayed'].includes(scenario)) return;
     const body = { seasonEndYear: 2026, referencePublicationId: 2631, fromDate: '2025-10-22', toDate: '2025-10-24', sourceId: 701, idempotencyKey: 'seed-1001' };
     const count = ['historical-production-history', 'historical-production-delayed'].includes(scenario) ? 31 : 1;
@@ -144,7 +159,68 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
       production.set(row.jobId, row);
     }
   }
+  function cleanupPreview(jobId) {
+    const selected = production.get(jobId);
+    if (!selected) return error(404, 'Tarihsel çalışma bulunamadı.');
+    const jobs = [...production.values()].filter(row => selected.datasetId == null ? row.jobId === jobId : row.datasetId === selected.datasetId)
+      .map(materialize).sort((a, b) => a.jobId - b.jobId);
+    const blockers = [];
+    if ([...production.values()].some(row => active(materialize(row).status) || materialize(row).status === 'prepared')) blockers.push('Devam eden üretim tamamlandıktan sonra temizleyebilirsiniz.');
+    if (jobs.some(row => !terminal(row.status) || row.datasetStatus === 'published')) blockers.push('Yalnız durmuş ve yayımlanmamış kayıtlar silinebilir.');
+    const counts = { jobs: jobs.length, datasets: selected.datasetId == null ? 0 : 1,
+      ...(cleanupData.get(selected.datasetId) || { days: selected.readyDayCount || 0, playerDays: selected.readyPlayerDayCount || 0,
+        windows: (selected.readyPlayerDayCount || 0) * 4, halves: (selected.readyPlayerDayCount || 0) * 8 }) };
+    const encoded = JSON.stringify({ jobs, counts, blockers });
+    const fingerprint = (Array.from(encoded).reduce((value, char) => Math.imul(value, 31) + char.charCodeAt(0) | 0, 0) >>> 0).toString(16).padStart(8, '0').repeat(8);
+    return ok({ jobId, seasonEndYear: selected.seasonEndYear, datasetId: selected.datasetId, jobIds: jobs.map(row => row.jobId), counts,
+      canDelete: blockers.length === 0, blockers, scopeFingerprint: fingerprint,
+      confirmationText: selected.datasetId == null ? `ÇALIŞMA #${jobId} SİL` : `VERİ SETİ #${selected.datasetId} SİL` });
+  }
+  function cleanup(jobId, body) {
+    const identity = JSON.stringify({ jobId, body }), old = cleanupReceipts.get(body.idempotencyKey);
+    if (old) return old.identity === identity ? ok({ ...old.receipt, reused: true }) : error(409, 'İstek anahtarı başka silme kapsamına ait.');
+    if (typeof body.idempotencyKey !== 'string' || !body.idempotencyKey.trim()) return error(400, 'İstek anahtarı gerekli.');
+    const preview = cleanupPreview(jobId); if (preview.status !== 200) return preview;
+    const value = preview.body;
+    if (!value.canDelete || value.scopeFingerprint !== body.expectedFingerprint) return error(409, 'Silme kapsamı değişti; yeniden kontrol edin.');
+    if (body.confirmation !== value.confirmationText) return error(400, 'Onay metnini aynen yazın.');
+    const receipt = { cleanupId: '01010101-0101-4101-8101-010101010101', jobId, deletedDatasetId: value.datasetId,
+      deletedJobIds: value.jobIds, counts: value.counts, deletedAt: isoTime(now()), reused: false };
+    for (const id of value.jobIds) production.delete(id);
+    cleanupData.delete(value.datasetId); cleanupReceipts.set(body.idempotencyKey, { identity, receipt });
+    return ok(receipt);
+  }
   function productionRead(url) {
+    if (scenario === 'historical-production-cleanup' && url.pathname.startsWith('/api/player-cards/historical-datasets')) {
+      const dataset = id => {
+        const counts = cleanupData.get(id); if (!counts) return null;
+        const published = id === 802;
+        return { datasetId: id, seasonEndYear: 2026, fromDate: '2025-10-22', toDate: '2025-10-24', sourceId: 701, snapshotId: 601,
+          sourceHash: '7'.repeat(64), referencePublicationId: 2631, referenceManifestHash: 'b'.repeat(64), profileId: 501,
+          profileHash: '5'.repeat(64), profileVersion: published ? 'daily-state-v3' : 'daily-state-v2', calculatorVersion: 'player-cards-calculator-v1',
+          numericContractVersion: 'decimal-mathpow-v1', contractVersion: 'historical-player-day-v2', datasetHash: String(id % 10).repeat(64),
+          status: published ? 'published' : 'building', expectedDayCount: 3, expectedPlayerDayCount: 9, readyDayCount: counts.days,
+          readyPlayerDayCount: counts.playerDays, createdAt: '2026-11-01T12:00:00Z', publishedAt: published ? '2026-11-02T10:00:00Z' : null,
+          manifestHash: published ? 'a'.repeat(64) : null, publicationJobId: published ? 1003 : null };
+      };
+      const page = Number(url.searchParams.get('page') || 1), pageSize = Number(url.searchParams.get('pageSize') || 25);
+      if (url.pathname === '/api/player-cards/historical-datasets') {
+        const rows = [...cleanupData.keys()].sort((a, b) => b - a).map(dataset).filter(row => !url.searchParams.get('status') || row.status === url.searchParams.get('status'));
+        return ok({ page, pageSize, total: rows.length, items: rows.slice((page - 1) * pageSize, page * pageSize) });
+      }
+      const match = url.pathname.match(/^\/api\/player-cards\/historical-datasets\/(\d+)(\/days)?$/);
+      const value = match && dataset(Number(match[1]));
+      if (!value) return error(404, 'Tarihsel veri seti bulunamadı.');
+      if (!match[2]) return ok(value);
+      const rows = Array.from({ length: 3 }, (_, index) => ({ datasetId: value.datasetId, asOfDateExclusive: `2025-10-${22 + index}`,
+        gameCount: 1, excludedGameCount: 0, status: index < value.readyDayCount ? 'ready' : 'pending', expectedPlayerCount: 3,
+        storedPlayerCount: index < value.readyDayCount ? 3 : 0, readyAt: index < value.readyDayCount ? '2026-11-01T12:00:00Z' : null,
+        errorCode: null, message: null }));
+      return ok({ datasetId: value.datasetId, datasetHash: value.datasetHash, manifestHash: value.manifestHash,
+        days: { page, pageSize, total: rows.length, items: rows.slice((page - 1) * pageSize, page * pageSize) } });
+    }
+    const cleanup = url.pathname.match(/^\/api\/player-cards\/historical-jobs\/(\d+)\/cleanup-preview$/);
+    if (cleanup) return cleanupPreview(Number(cleanup[1]));
     if (url.pathname === '/api/player-cards/historical-jobs') {
       const year = url.searchParams.get('seasonEndYear'), status = url.searchParams.get('status'), datasetId = url.searchParams.get('datasetId');
       const page = Number(url.searchParams.get('page') || 1), pageSize = Number(url.searchParams.get('pageSize') || 25);
@@ -167,6 +243,8 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
   function mutate(method, url, body = {}) {
     if (!scenario.startsWith('historical-production-')) return error(405, 'Bu fixture yalnız salt okunur tarihsel seçim ve önizlemeyi destekler.');
     if (method !== 'POST') return error(405, 'Bu işlem POST gerektirir.');
+    const cleanupMatch = url.pathname.match(/^\/api\/player-cards\/historical-jobs\/(\d+)\/cleanup$/);
+    if (cleanupMatch) return cleanup(Number(cleanupMatch[1]), body);
     if (scenario === 'historical-production-unavailable') return error(503, 'Üretim worker hazır değil.');
     if (scenario === 'historical-production-conflict') return error(409, 'Ortak sırada başka bir üretim çalışıyor.');
     const cancel = url.pathname.match(/^\/api\/player-cards\/historical-jobs\/(\d+)\/cancel$/);
@@ -214,7 +292,8 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
     reset(control = {}) {
       if (control.scenario?.startsWith('historical-')) { scenario = control.scenario; seed(); }
     },
-    snapshot: () => ({ sources: 0, datasets: 0, jobs: production.size, playerDays: 0 }),
+    snapshot: () => ({ sources: scenario === 'historical-production-cleanup' ? 1 : 0, datasets: cleanupData.size, jobs: production.size,
+      playerDays: [...cleanupData.values()].reduce((sum, value) => sum + value.playerDays, 0) }),
     handle(method, url, body) {
       if (!url.pathname.startsWith('/api/player-cards/historical-')) return null;
       if (method !== 'GET') return mutate(method, url, body);

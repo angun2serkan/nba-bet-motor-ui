@@ -19,6 +19,7 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
   const [referenceError, setReferenceError] = useState(null), [referenceCache, setReferenceCache] = useState({});
   const [previewState, setPreviewState] = useState(null), [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState(null);
+  const [cleanupRefresh, setCleanupRefresh] = useState(0);
   const requests = useRef({ catalogue: null, references: null, preview: null });
   const generations = useRef({ catalogue: 0, references: 0, preview: 0 });
   const latest = useRef(null), previewHeading = useRef(null), inspectorHeading = useRef(null);
@@ -237,7 +238,8 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
         <div><dt>Dondurulmuş kaynak</dt><dd>{preview.existingSourceId ? `#${preview.existingSourceId}` : 'Henüz oluşturulmamış'}</dd></div><div><dt>Saklanan veri kesiti</dt><dd>{preview.existingSnapshotId ? `#${preview.existingSnapshotId}` : 'Henüz oluşturulmamış'}</dd></div>
       </dl>{preview.inputHash && <p className="historical-source-hash"><span>Kaynak hash'i</span><code>{preview.inputHash}</code></p>}</details>}
     </section>}
-    <HistoricalProductionPanel api={api} connected={connected} query={query} onQueryChange={onQueryChange} preview={preview} selectionKey={scopeKey} />
-    <HistoricalDatasetInspector api={api} connected={connected} query={query} onQueryChange={onQueryChange} onNavigate={onNavigate} headingRef={inspectorHeading} />
+    <HistoricalProductionPanel api={api} connected={connected} query={query} onQueryChange={onQueryChange} preview={preview} selectionKey={scopeKey}
+      onCleanup={() => { refreshOptions(); setCleanupRefresh(value => value + 1); }} />
+    <HistoricalDatasetInspector api={api} connected={connected} query={query} onQueryChange={onQueryChange} onNavigate={onNavigate} headingRef={inspectorHeading} refreshKey={cleanupRefresh} />
   </div>;
 }

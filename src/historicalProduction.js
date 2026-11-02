@@ -1,6 +1,8 @@
 import { historicalPreviewMatches, historicalSeasonBounds } from './historicalCards.js';
+import { historicalCleanupReceiptMatches, validateHistoricalCleanupIntent } from './historicalCleanup.js';
 
 export const HISTORICAL_INTENT_STORAGE_KEY = 'nba-bet-motor.historical-production-intent.v1';
+const maximumStoredIntentLength = 262144;
 const statuses = ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'partial', 'failed', 'cancelled', 'interrupted'];
 const id = value => Number.isSafeInteger(value) && value > 0;
 const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
@@ -75,6 +77,7 @@ export function createHistoricalIntent(kind, { preview, selectionKey, job, idemp
 }
 
 export function validateHistoricalIntent(value) {
+  if (value?.kind === 'cleanup') return validateHistoricalCleanupIntent(value);
   if (!value || value.version !== 1 || !['start', 'refresh', 'cancel', 'retry'].includes(value.kind)
     || typeof value.createdAt !== 'string' || Number.isNaN(Date.parse(value.createdAt))) return null;
   const { kind, createdAt } = value;
@@ -110,7 +113,7 @@ export function readHistoricalIntent(storage) {
   const raw = storage.getItem(HISTORICAL_INTENT_STORAGE_KEY);
   if (raw == null) return null;
   let value;
-  if (raw.length <= 16384) { try { value = validateHistoricalIntent(JSON.parse(raw)); } catch { /* Preserve corrupt pending data for manual recovery. */ } }
+  if (raw.length <= maximumStoredIntentLength) { try { value = validateHistoricalIntent(JSON.parse(raw)); } catch { /* Preserve corrupt pending data for manual recovery. */ } }
   if (!value) throw new Error('Saklanan üretim isteği okunamadı. Yeni istek güvenlik için engellendi; mevcut çalışmaları kontrol edin.');
   return value;
 }
@@ -120,7 +123,9 @@ export function writeHistoricalIntent(storage, intent) {
   if (intent == null) { storage.removeItem(HISTORICAL_INTENT_STORAGE_KEY); return; }
   const value = validateHistoricalIntent(intent);
   if (!value) throw new Error('Geçersiz üretim isteği saklanamaz.');
-  storage.setItem(HISTORICAL_INTENT_STORAGE_KEY, JSON.stringify(value));
+  const encoded = JSON.stringify(value);
+  if (encoded.length > maximumStoredIntentLength) throw new Error('İstek kapsamı oturumda güvenle saklanamayacak kadar büyük.');
+  storage.setItem(HISTORICAL_INTENT_STORAGE_KEY, encoded);
 }
 
 // This controller never sends a request during construction, reload, reads, or reconciliation.
@@ -129,7 +134,8 @@ export function createHistoricalCommandCoordinator({ api, storage }) {
   let state = { pendingIntent: null, action: '', actionError: '', storageError: '' };
   try { state.pendingIntent = readHistoricalIntent(storage); } catch (error) { state.storageError = error.message; }
   const snapshot = () => ({ ...state, pendingIntent: state.pendingIntent ? JSON.parse(JSON.stringify(state.pendingIntent)) : null });
-  const emit = acceptedJob => { const value = { ...snapshot(), ...(acceptedJob ? { acceptedJob } : {}) }; listeners.forEach(listener => listener(value)); };
+  const emit = (acceptedJob, acceptedCleanup) => { const value = { ...snapshot(), ...(acceptedJob ? { acceptedJob } : {}),
+    ...(acceptedCleanup ? { acceptedCleanup } : {}) }; listeners.forEach(listener => listener(value)); };
   function clear(intent) {
     try {
       const current = readHistoricalIntent(storage);
@@ -142,11 +148,13 @@ export function createHistoricalCommandCoordinator({ api, storage }) {
     if (state.action || !intent) return null;
     state.action = intent.kind; state.actionError = ''; emit();
     try {
-      const job = await (intent.kind === 'start' ? api.startHistoricalCards(intent.body)
+      const job = await (intent.kind === 'cleanup' ? api.cleanupHistoricalCards(intent.jobId, intent.body)
+        : intent.kind === 'start' ? api.startHistoricalCards(intent.body)
         : intent.kind === 'refresh' ? api.refreshHistoricalSource(intent.body)
           : intent.kind === 'retry' ? api.retryHistoricalCards(intent.jobId, intent.body.idempotencyKey) : api.cancelHistoricalCards(intent.jobId));
-      if (!historicalIntentMatchesJob(intent, job)) throw new Error('İşlem yanıtı gönderilen istekle eşleşmiyor. Sonuç belirsiz; aynı istek korunuyor.');
-      clear(intent); state.actionError = ''; emit(job); return job;
+      if (!(intent.kind === 'cleanup' ? historicalCleanupReceiptMatches(intent, job) : historicalIntentMatchesJob(intent, job)))
+        throw new Error('İşlem yanıtı gönderilen istekle eşleşmiyor. Sonuç belirsiz; aynı istek korunuyor.');
+      clear(intent); state.actionError = ''; emit(intent.kind === 'cleanup' ? null : job, intent.kind === 'cleanup' ? job : null); return job;
     } catch (error) {
       if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) clear(intent);
       state.actionError = error.message || 'İşlem sonucu doğrulanamadı.'; emit(); return null;
@@ -170,7 +178,7 @@ export function createHistoricalCommandCoordinator({ api, storage }) {
     },
     async resend() { return await dispatch(state.pendingIntent); },
     reconcile(jobs) {
-      if (state.action || !state.pendingIntent || !Array.isArray(jobs)) return null;
+      if (state.action || !state.pendingIntent || state.pendingIntent.kind === 'cleanup' || !Array.isArray(jobs)) return null;
       const job = jobs.find(value => historicalIntentMatchesJob(state.pendingIntent, value));
       if (!job) return null;
       clear(state.pendingIntent); state.actionError = ''; emit(job); return job;

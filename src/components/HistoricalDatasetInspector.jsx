@@ -80,8 +80,8 @@ function PlayerNumericDetail({ detail, playerName, query, onQueryChange, onNavig
   </section>;
 }
 
-export default function HistoricalDatasetInspector({ api, connected, query, onQueryChange, onNavigate, headingRef }) {
-  const inspection = useHistoricalInspection({ api, connected, query, onQueryChange });
+export default function HistoricalDatasetInspector({ api, connected, query, onQueryChange, onNavigate, headingRef, refreshKey = 0 }) {
+  const inspection = useHistoricalInspection({ api, connected, query, onQueryChange, refreshKey });
   const { datasets, dataset, days, day, players, playerDetail, datasetsLoading, datasetLoading, daysLoading, dayLoading, playersLoading, playerLoading,
     datasetsError, datasetError, daysError, dayError, playersError, playerError } = inspection;
   const [playerFilter, setPlayerFilter] = useState(query.playerFilterId ? String(query.playerFilterId) : ''), [filterError, setFilterError] = useState('');

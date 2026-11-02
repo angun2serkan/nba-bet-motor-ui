@@ -287,6 +287,12 @@ Başarılı kapsam kontrolünden sonra **Üretimi başlat**, seçili hazır kayn
 
 Sonucu belirsiz kalan POST'un exact kapsamı ve anahtarı sekmenin oturum deposunda saklanır. Sayfa yenilendiğinde de **Aynı isteği yeniden gönder**, aynı payload/anahtarı kullanır; otomatik POST tekrarı yapılmaz. Gerçek üretimi kullanıcı UI'dan başlatır. Geliştirme mantığı, fixture senaryoları ve doğrulama sonuçları [UI üretim takibi belgesinde](../server/docs/architecture/tarihsel-oyuncu-veri-seti-ui-uretim-takibi.md) tutulur.
 
+### Eski tarihsel hesap verilerini kalıcı temizleme
+
+Durmuş çalışmayı seçip **Verileri kalıcı sil** açın. Önizleme aynı yarım veri setini kullanan tüm denemeleri ve silinecek gün/oyuncu/pencere/yarı kayıtlarını gösterir. Gösterilen `VERİ SETİ #… SİL` metni aynen yazıldığında **Onaylanan kayıtları kalıcı sil** etkinleşir. Bu işlem gerçek hesap kayıtlarını siler; ortak ham kaynak, sabit sezon yayınları ve diğer veri setleri korunur. Yayımlanmış veya aktif üretimler temizlenemez.
+
+Silme sonucu ağ hatası nedeniyle belirsizse istek oturumda korunur; **Aynı isteği yeniden gönder** aynı silme makbuzunu getirir. Eski üretim istek anahtarlarının tekrar gönderilmesi silinen veriyi yeniden oluşturmaz. Backend'de `20261102200123_AddHistoricalDatasetCleanup` migration'ı ve güncel API gerekir. Sentetik `historical-production-cleanup` fixture'ı gerçek veritabanına erişmeden önizleme/onay/silme akışını sunar. [Teknik akış ve testler](../server/docs/architecture/tarihsel-veri-kalici-temizleme.md).
+
 ### Veri seti, maç günü ve oyuncu-gün inceleme
 
 Sayfanın üstündeki **Veri setlerini incele** düğmesi, üretim formunun altındaki salt okunur inceleme bölümüne geçer. Sezon ve veri seti durumu filtresiyle 25/50/100 satırlık listeden belirli bir seti seçin. Yayımlanmış çalışmadaki **Yayımlanan veri setini incele** de exact veri seti ve manifest'i açar. Liste filtresi veya üretim formu değişince açık set başka bir sürümle değiştirilmez.

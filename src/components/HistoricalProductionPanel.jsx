@@ -6,7 +6,7 @@ import Pagination from './Pagination.jsx';
 
 const timestamp = value => value ? new Date(value).toLocaleString('tr-TR') : '—';
 const statuses = ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'partial', 'failed', 'interrupted', 'cancelled'];
-const intentLabels = { start: 'Seçili kaynakla üretim', refresh: 'Kaynağı dondurarak üretim', retry: 'Kaldığı yerden yeniden deneme', cancel: 'İptal talebi' };
+const intentLabels = { start: 'Seçili kaynakla üretim', refresh: 'Kaynağı dondurarak üretim', retry: 'Kaldığı yerden yeniden deneme', cancel: 'İptal talebi', cleanup: 'Hesap kayıtlarını kalıcı silme' };
 const ErrorNotice = ({ message }) => message ? <p className="notice danger" role="alert">{message}</p> : null;
 function Status({ value }) {
   return <span className={`badge ${historicalJobStatusTone(value)}`}>{historicalJobStatusLabel(value)}</span>;
@@ -28,8 +28,8 @@ function Progress({ label, value }) {
   </div>;
 }
 
-export default function HistoricalProductionPanel({ api, connected, query, onQueryChange, preview, selectionKey }) {
-  const production = useHistoricalProduction({ api, connected, query, onQueryChange, preview, selectionKey });
+export default function HistoricalProductionPanel({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup }) {
+  const production = useHistoricalProduction({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup });
   const { history, job, historyLoading, jobLoading, historyError, jobError, action, actionError, pendingIntent,
     storageError, canStart, canRefresh, canCancel, canRetry } = production;
   const heading = useRef(null);
@@ -44,6 +44,7 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
     || job.referencePublicationId !== preview.scope.referencePublicationId
     || job.fromDate !== preview.scope.fromDate || job.toDate !== preview.scope.toDate);
   const blocked = Boolean(action) || Boolean(pendingIntent) || !connected;
+  const cleanup = production.cleanupPreview;
   return <>
     <section className="panel historical-production-actions" aria-labelledby="historical-start-title">
       <h3 id="historical-start-title">Tarihsel veri seti üretimi</h3>
@@ -65,11 +66,13 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
       </> : <p className="empty">Yeni üretim başlatmak için sezon, sabit yayın ve tarih aralığını seçip kapsamı kontrol edin. Önceki çalışmalar aşağıdan izlenebilir.</p>}
       <ErrorNotice message={storageError} />
       <ErrorNotice message={actionError} />
+      {production.cleanupNotice && <p className="notice historical-scope-ready" role="status">{production.cleanupNotice}</p>}
       {action && <p className="muted small" role="status">{intentLabels[action] || 'Üretim işlemi'} sunucuya gönderiliyor…</p>}
       {pendingIntent && !action && <div className="notice warning historical-pending-request" role="status">
         <h4>Sonucu doğrulanmamış istek</h4>
         <p>{intentLabels[pendingIntent.kind]}{pendingIntent.jobId ? ` · Çalışma #${pendingIntent.jobId}` : ''}</p>
         {pendingIntent.body?.seasonEndYear && <p className="small"><Scope value={pendingIntent.body} /></p>}
+        {pendingIntent.kind === 'cleanup' && <p>Silme kapsamı: {pendingIntent.preview.datasetId == null ? 'kaynağa bağlanmamış çalışma' : `veri seti #${pendingIntent.preview.datasetId}`} · çalışmalar {pendingIntent.preview.jobIds.map(id => `#${id}`).join(', ')} · {integer(pendingIntent.preview.counts.playerDays)} oyuncu-gün kaydı.</p>}
         <p>İsteğin sunucuda kabul edilip edilmediği henüz doğrulanamadı. Aynı isteği yeniden göndermek, aynı çalışmanın sonucunu getirir. Bu sırada yeni bir üretim isteği başlatılamaz.</p>
         <button type="button" className="secondary-button" disabled={!connected || Boolean(action)} onClick={() => production.resendPending()}>Aynı isteği yeniden gönder</button>
       </div>}
@@ -102,9 +105,35 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
           <p className="muted small"><Scope value={job} /></p></div><div className="status-actions"><Status value={job.status} />
           {historicalJobCanCancel(job) && <button type="button" className="secondary-button" disabled={blocked || !canCancel} onClick={() => production.cancel()}>İptal iste</button>}
           {historicalJobCanRetry(job) && <button type="button" className="secondary-button" disabled={blocked || !canRetry} onClick={() => production.retry()}>Kaldığı yerden yeniden dene</button>}
+          {historicalJobCanRetry(job) && <button type="button" className="secondary-button historical-cleanup-trigger" disabled={!production.canPreviewCleanup} onClick={() => production.previewCleanup()}>Verileri kalıcı sil</button>}
         </div></div>
         {differs && <p className="notice warning">Bu çalışma yukarıdaki kapsam seçiminden farklıdır. Aşağıdaki durum ve işlemler yalnız #{job.jobId} çalışmasına aittir.</p>}
+        {historicalJobCanRetry(job) && production.cleanupBlockedByProduction && <p className="form-help">Verileri kalıcı silmek için devam eden üretimin tamamlanmasını bekleyin veya üretimi iptal edin.</p>}
         {job.parentJobId && <p className="muted small">Bu, #{job.parentJobId} çalışmasının aynı sabit girdilerle yeniden denemesidir. <button type="button" className="text-button" onClick={() => onQueryChange({ jobId: job.parentJobId })}>Önceki denemeyi göster</button></p>}
+        <ErrorNotice message={production.cleanupError} />
+        {production.cleanupLoading && <p className="muted small" role="status">Silinecek kayıtlar ve ortak veri setini kullanan çalışmalar kontrol ediliyor…</p>}
+        {cleanup && <section className="historical-cleanup-panel" aria-labelledby="historical-cleanup-title">
+          <h4 id="historical-cleanup-title">Kalıcı silme önizlemesi</h4>
+          <p><strong>{cleanup.datasetId == null ? `Çalışma #${cleanup.jobId}` : `Veri seti #${cleanup.datasetId}`}</strong> · {season(cleanup.seasonEndYear)}</p>
+          <p>Birlikte silinecek çalışmalar: <strong>{cleanup.jobIds.map(id => `#${id}`).join(', ')}</strong></p>
+          {cleanup.jobIds.length > 1 && <p>Bu çalışmalar aynı veri setini paylaşıyor. Temizleme tümünü ve ortak hesap kayıtlarını birlikte kaldırır.</p>}
+          <dl className="historical-source-counts historical-cleanup-counts">
+            {Object.entries({ jobs: 'Çalışma', datasets: 'Veri seti', days: 'Maç günü kaydı', playerDays: 'Oyuncu-gün kaydı', windows: 'Hesap penceresi', halves: 'Yarı sonucu' }).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{integer(cleanup.counts[key])}</dd></div>)}
+          </dl>
+          <p>Ham sezon kaynağı, veri kesitleri, sabit sezon yayınları ve diğer veri setleri korunur. Silme işleminin sayım ve zaman bilgisi denetim kaydı olarak saklanır.</p>
+          {cleanup.blockers.length > 0 && <div className="notice warning" role="status"><strong>Bu kapsam silinemiyor.</strong><ul>{cleanup.blockers.map((reason, index) => <li key={index}>{reason}</li>)}</ul></div>}
+          {cleanup.canDelete && <>
+            <p className="notice danger">Bu işlem hesap kayıtlarını veritabanından kalıcı olarak siler. Geri alınamaz.</p>
+            <label className="field historical-cleanup-confirmation">Onaylamak için <strong>{cleanup.confirmationText}</strong> yazın
+              <input value={production.cleanupConfirmation} disabled={blocked} autoComplete="off" spellCheck={false}
+                onChange={event => production.setCleanupConfirmation(event.target.value)} />
+            </label>
+          </>}
+          <div className="form-actions">
+            {cleanup.canDelete && <button type="button" className="primary-button historical-cleanup-delete" disabled={!production.canCleanup} onClick={() => production.cleanup()}>{action === 'cleanup' ? 'Kayıtlar siliniyor…' : 'Onaylanan kayıtları kalıcı sil'}</button>}
+            <button type="button" className="secondary-button" disabled={blocked} onClick={() => production.closeCleanup()}>Vazgeç</button>
+          </div>
+        </section>}
         <div className="metrics historical-production-metrics">
           <div><span>Beklenen maç günü</span><strong>{integer(job.expectedDayCount)}</strong></div>
           <div><span>Hazır maç günü</span><strong>{integer(job.readyDayCount)}</strong></div>

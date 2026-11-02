@@ -50,6 +50,10 @@ export function createApi(baseUrl = '') {
       return request(`/api/player-cards/historical-jobs${params.size ? `?${params}` : ''}`, { signal });
     },
     historicalCardJob: (id, signal) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}`, { signal }),
+    previewHistoricalCleanup: (id, signal) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}/cleanup-preview`, { signal }),
+    cleanupHistoricalCards: (id, body) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}/cleanup`, { method: 'POST', body: {
+      idempotencyKey: body.idempotencyKey, expectedFingerprint: body.expectedFingerprint, confirmation: body.confirmation,
+    } }),
     startHistoricalCards: body => request('/api/player-cards/historical-jobs', { method: 'POST', body: {
       seasonEndYear: body.seasonEndYear, sourceId: body.sourceId, referencePublicationId: body.referencePublicationId,
       fromDate: body.fromDate, toDate: body.toDate, idempotencyKey: body.idempotencyKey,

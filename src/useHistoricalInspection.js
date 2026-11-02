@@ -32,11 +32,11 @@ function useHistoricalRead({ resourceKey, enabled, load, validate, label, onLoad
   return { value: visible?.value ?? null, loading: Boolean(enabled && (!visible || visible.loading)), error: visible?.error || '' };
 }
 
-export default function useHistoricalInspection({ api, connected, query, onQueryChange }) {
+export default function useHistoricalInspection({ api, connected, query, onQueryChange, refreshKey = 0 }) {
   const [refreshToken, setRefreshToken] = useState(0);
   const latest = useRef(null), connection = useRef({ connected, epoch: 0 }), rejectedPlayer = useRef(null);
   if (connection.current.connected !== connected) connection.current = { connected, epoch: connection.current.epoch + 1 };
-  const epoch = `${connection.current.epoch}:${refreshToken}`;
+  const epoch = `${connection.current.epoch}:${refreshToken}:${refreshKey}`;
   latest.current = { query, onQueryChange };
   const listKey = JSON.stringify([epoch, query.seasonEndYear, query.datasetStatus, query.datasetPage, query.datasetPageSize]);
   const datasetsRead = useHistoricalRead({
