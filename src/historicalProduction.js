@@ -1,5 +1,5 @@
 import { historicalPreviewMatches, historicalSeasonBounds } from './historicalCards.js';
-import { historicalCleanupReceiptMatches, validateHistoricalCleanupIntent } from './historicalCleanup.js';
+import { historicalCleanupJobMatches, historicalCleanupReceiptMatches, validateHistoricalCleanupIntent } from './historicalCleanup.js';
 
 export const HISTORICAL_INTENT_STORAGE_KEY = 'nba-bet-motor.historical-production-intent.v1';
 const maximumStoredIntentLength = 262144;
@@ -152,7 +152,7 @@ export function createHistoricalCommandCoordinator({ api, storage }) {
         : intent.kind === 'start' ? api.startHistoricalCards(intent.body)
         : intent.kind === 'refresh' ? api.refreshHistoricalSource(intent.body)
           : intent.kind === 'retry' ? api.retryHistoricalCards(intent.jobId, intent.body.idempotencyKey) : api.cancelHistoricalCards(intent.jobId));
-      if (!(intent.kind === 'cleanup' ? historicalCleanupReceiptMatches(intent, job) : historicalIntentMatchesJob(intent, job)))
+      if (!(intent.kind === 'cleanup' ? historicalCleanupReceiptMatches(intent, job) || historicalCleanupJobMatches(intent, job) : historicalIntentMatchesJob(intent, job)))
         throw new Error('İşlem yanıtı gönderilen istekle eşleşmiyor. Sonuç belirsiz; aynı istek korunuyor.');
       clear(intent); state.actionError = ''; emit(intent.kind === 'cleanup' ? null : job, intent.kind === 'cleanup' ? job : null); return job;
     } catch (error) {
@@ -182,6 +182,11 @@ export function createHistoricalCommandCoordinator({ api, storage }) {
       const job = jobs.find(value => historicalIntentMatchesJob(state.pendingIntent, value));
       if (!job) return null;
       clear(state.pendingIntent); state.actionError = ''; emit(job); return job;
+    },
+    reconcileCleanup(value) {
+      const intent = state.pendingIntent;
+      if (state.action || intent?.kind !== 'cleanup' || !(historicalCleanupJobMatches(intent, value) || historicalCleanupReceiptMatches(intent, value))) return null;
+      clear(intent); state.actionError = ''; emit(null, value); return value;
     },
   };
 }

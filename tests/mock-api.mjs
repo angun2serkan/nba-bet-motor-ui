@@ -293,7 +293,9 @@ const server = http.createServer(async (request, response) => {
   }
   requests.push({ method: request.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body: body ? JSON.parse(body) : null });
   if (url.pathname === '/health/database') { response.writeHead(scenario === 'offline' ? 503 : 200, { 'Content-Type': 'text/plain' }); return response.end(scenario === 'offline' ? 'Unhealthy' : 'Healthy'); }
-  const historicalResult = historicalInspection.handle(request.method, url) || historicalCards.handle(request.method, url, body ? JSON.parse(body) : undefined);
+  const historicalResult = ['historical-production-cleanup', 'historical-production-durable-cleanup'].includes(scenario)
+    ? historicalCards.handle(request.method, url, body ? JSON.parse(body) : undefined)
+    : historicalInspection.handle(request.method, url) || historicalCards.handle(request.method, url, body ? JSON.parse(body) : undefined);
   if (historicalResult) {
     if (historicalResult.delayMs) return setTimeout(() => respond(response, historicalResult.status, historicalResult.body), historicalResult.delayMs);
     return respond(response, historicalResult.status, historicalResult.body);

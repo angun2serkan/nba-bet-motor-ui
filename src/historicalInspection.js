@@ -16,7 +16,8 @@ export function historicalDatasetMatches(value, datasetId, pinnedManifest = '') 
     || value.seasonEndYear < 1947 || value.seasonEndYear > 9998
     || !historicalInspectionDate(value.fromDate) || !historicalInspectionDate(value.toDate) || value.fromDate > value.toDate
     || value.fromDate < `${value.seasonEndYear - 1}-10-01` || value.toDate > `${value.seasonEndYear}-10-01`
-    || !['building', 'published', 'failed'].includes(value.status)) return false;
+    || !['building', 'published', 'failed', 'deleting'].includes(value.status)) return false;
+  if (value.cleanupJobId != null && (typeof value.cleanupJobId !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value.cleanupJobId))) return false;
   if (!['sourceId', 'snapshotId', 'referencePublicationId', 'profileId'].every(field => id(value[field]))
     || !['sourceHash', 'referenceManifestHash', 'profileHash', 'datasetHash'].every(field => hash(value[field]))
     || !['profileVersion', 'calculatorVersion', 'numericContractVersion', 'contractVersion'].every(field => text(value[field]))
@@ -32,6 +33,7 @@ export const historicalNumericReady = (dataset, pinnedManifest = '') => Boolean(
 
 export const historicalInspectionDatasetKey = dataset => dataset ? JSON.stringify([
   dataset.datasetId, dataset.datasetHash, dataset.manifestHash ?? null, dataset.sourceId, dataset.referencePublicationId, dataset.profileId,
+  dataset.status, dataset.cleanupJobId ?? null,
 ]) : '';
 
 export function historicalInspectionPage(value) {

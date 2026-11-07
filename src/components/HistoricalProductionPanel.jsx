@@ -3,6 +3,7 @@ import { date, integer, season } from '../format.js';
 import { historicalJobCanCancel, historicalJobCanRetry, historicalJobStatusLabel, historicalJobStatusTone, historicalProgress } from '../historicalProduction.js';
 import useHistoricalProduction from '../useHistoricalProduction.js';
 import Pagination from './Pagination.jsx';
+import HistoricalCleanupJobsPanel from './HistoricalCleanupJobsPanel.jsx';
 
 const timestamp = value => value ? new Date(value).toLocaleString('tr-TR') : '—';
 const statuses = ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'partial', 'failed', 'interrupted', 'cancelled'];
@@ -28,8 +29,8 @@ function Progress({ label, value }) {
   </div>;
 }
 
-export default function HistoricalProductionPanel({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup }) {
-  const production = useHistoricalProduction({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup });
+export default function HistoricalProductionPanel({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup, onCleanupChange }) {
+  const production = useHistoricalProduction({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup, onCleanupChange });
   const { history, job, historyLoading, jobLoading, historyError, jobError, action, actionError, pendingIntent,
     storageError, canStart, canRefresh, canCancel, canRetry } = production;
   const heading = useRef(null);
@@ -108,7 +109,11 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
           {historicalJobCanRetry(job) && <button type="button" className="secondary-button historical-cleanup-trigger" disabled={!production.canPreviewCleanup} onClick={() => production.previewCleanup()}>Verileri kalıcı sil</button>}
         </div></div>
         {differs && <p className="notice warning">Bu çalışma yukarıdaki kapsam seçiminden farklıdır. Aşağıdaki durum ve işlemler yalnız #{job.jobId} çalışmasına aittir.</p>}
-        {historicalJobCanRetry(job) && production.cleanupBlockedByProduction && <p className="form-help">Verileri kalıcı silmek için devam eden üretimin tamamlanmasını bekleyin veya üretimi iptal edin.</p>}
+        {production.targetDeleting && <p className="notice warning" role="status">Bu kapsam bir temizleme işi için ayrıldı. Üretim veya yeniden deneme başlatılamaz.
+          {production.targetCleanup && <> <a href={`#historical-cleanup-${production.targetCleanup.cleanupId}`} onClick={event => {
+            event.preventDefault(); document.getElementById(`historical-cleanup-${production.targetCleanup.cleanupId}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+          }}>Temizleme ilerlemesini göster</a></>}
+        </p>}
         {job.parentJobId && <p className="muted small">Bu, #{job.parentJobId} çalışmasının aynı sabit girdilerle yeniden denemesidir. <button type="button" className="text-button" onClick={() => onQueryChange({ jobId: job.parentJobId })}>Önceki denemeyi göster</button></p>}
         <ErrorNotice message={production.cleanupError} />
         {production.cleanupLoading && <p className="muted small" role="status">Silinecek kayıtlar ve ortak veri setini kullanan çalışmalar kontrol ediliyor…</p>}
@@ -123,14 +128,14 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
           <p>Ham sezon kaynağı, veri kesitleri, sabit sezon yayınları ve diğer veri setleri korunur. Silme işleminin sayım ve zaman bilgisi denetim kaydı olarak saklanır.</p>
           {cleanup.blockers.length > 0 && <div className="notice warning" role="status"><strong>Bu kapsam silinemiyor.</strong><ul>{cleanup.blockers.map((reason, index) => <li key={index}>{reason}</li>)}</ul></div>}
           {cleanup.canDelete && <>
-            <p className="notice danger">Bu işlem hesap kayıtlarını veritabanından kalıcı olarak siler. Geri alınamaz.</p>
+            <p className="notice danger">Bu işlem hesap kayıtlarını veritabanından partiler halinde kalıcı olarak siler. İlk silme kaydedildikten sonra geri alınamaz; iş duraklatılıp devam ettirilebilir. İptal yalnızca silme başlamadan mümkündür.</p>
             <label className="field historical-cleanup-confirmation">Onaylamak için <strong>{cleanup.confirmationText}</strong> yazın
               <input value={production.cleanupConfirmation} disabled={blocked} autoComplete="off" spellCheck={false}
                 onChange={event => production.setCleanupConfirmation(event.target.value)} />
             </label>
           </>}
           <div className="form-actions">
-            {cleanup.canDelete && <button type="button" className="primary-button historical-cleanup-delete" disabled={!production.canCleanup} onClick={() => production.cleanup()}>{action === 'cleanup' ? 'Kayıtlar siliniyor…' : 'Onaylanan kayıtları kalıcı sil'}</button>}
+            {cleanup.canDelete && <button type="button" className="primary-button historical-cleanup-delete" disabled={!production.canCleanup} onClick={() => production.cleanup()}>{action === 'cleanup' ? 'Temizleme işi kaydediliyor…' : 'Onaylanan kayıtları kalıcı sil'}</button>}
             <button type="button" className="secondary-button" disabled={blocked} onClick={() => production.closeCleanup()}>Vazgeç</button>
           </div>
         </section>}
@@ -154,7 +159,7 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
         <details className="historical-source-summary"><summary>Çalışma kaynağı ve kayıt bilgileri</summary><dl className="historical-source-counts">
           <div><dt>Dondurulmuş kaynak</dt><dd>{job.sourceId == null ? 'Henüz bağlanmamış' : `#${job.sourceId}`}</dd></div>
           <div><dt>Veri seti</dt><dd>{job.datasetId == null ? 'Henüz bağlanmamış' : `#${job.datasetId}`}</dd></div>
-          <div><dt>Veri seti durumu</dt><dd>{job.datasetStatus === 'published' ? 'Yayımlandı' : job.datasetStatus === 'building' ? 'Hazırlanıyor' : job.datasetStatus || 'Henüz belirlenmemiş'}</dd></div>
+          <div><dt>Veri seti durumu</dt><dd>{job.datasetStatus === 'published' ? 'Yayımlandı' : job.datasetStatus === 'building' ? 'Hazırlanıyor' : job.datasetStatus === 'deleting' ? 'Temizleme için ayrıldı' : job.datasetStatus || 'Henüz belirlenmemiş'}</dd></div>
           <div><dt>Kaynak seçimi</dt><dd>{job.sourceSelectionMode === 'capture_expected' ? 'Kontrol edilen kaynak sürümü' : 'Dondurulmuş kaynak'}</dd></div>
           <div><dt>Hesap profili</dt><dd>#{job.profileId}</dd></div>
           <div><dt>Oluşturulma</dt><dd>{timestamp(job.createdAt)}</dd></div>
@@ -165,5 +170,6 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
         </details>
       </div> : !query.jobId && <p className="empty">Durumunu ve ilerlemesini görmek için bir çalışma seçin.</p>}
     </section>
+    <HistoricalCleanupJobsPanel state={production.cleanupJobs} connected={connected} />
   </>;
 }

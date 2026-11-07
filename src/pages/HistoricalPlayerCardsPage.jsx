@@ -239,6 +239,7 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
       </dl>{preview.inputHash && <p className="historical-source-hash"><span>Kaynak hash'i</span><code>{preview.inputHash}</code></p>}</details>}
     </section>}
     <HistoricalProductionPanel api={api} connected={connected} query={query} onQueryChange={onQueryChange} preview={preview} selectionKey={scopeKey}
+      onCleanupChange={() => setCleanupRefresh(value => value + 1)}
       onCleanup={() => { refreshOptions(); setCleanupRefresh(value => value + 1); }} />
     <HistoricalDatasetInspector api={api} connected={connected} query={query} onQueryChange={onQueryChange} onNavigate={onNavigate} headingRef={inspectorHeading} refreshKey={cleanupRefresh} />
   </div>;

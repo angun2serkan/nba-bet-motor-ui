@@ -8,7 +8,8 @@ export class ApiError extends Error {
 
 export function createApi(baseUrl = '') {
   const base = baseUrl.replace(/\/+$/, '');
-  async function request(path, { signal, body, ...options } = {}) {
+  async function request(path, { signal, body, timeoutMs, ...options } = {}) {
+    if (timeoutMs) signal = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
     let response;
     try {
       response = await fetch(`${base}${path}`, {
@@ -18,6 +19,7 @@ export function createApi(baseUrl = '') {
       });
     } catch (error) {
       if (error.name === 'AbortError') throw error;
+      if (error.name === 'TimeoutError') throw new ApiError('Sunucunun yanıtı zamanında alınamadı. İsteğin kabulü aynı anahtarla kontrol edilecek.', 408);
       throw new ApiError('Backend’e bağlanılamadı. Backend’in çalıştığını kontrol edip yeniden deneyin.');
     }
     const text = await response.text();
@@ -51,9 +53,16 @@ export function createApi(baseUrl = '') {
     },
     historicalCardJob: (id, signal) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}`, { signal }),
     previewHistoricalCleanup: (id, signal) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}/cleanup-preview`, { signal }),
-    cleanupHistoricalCards: (id, body) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}/cleanup`, { method: 'POST', body: {
+    cleanupHistoricalCards: (id, body) => request(`/api/player-cards/historical-jobs/${encodeURIComponent(id)}/cleanup`, { method: 'POST', timeoutMs: 30000, body: {
       idempotencyKey: body.idempotencyKey, expectedFingerprint: body.expectedFingerprint, confirmation: body.confirmation,
     } }),
+    historicalCleanupJobs: (filters = {}, signal) => request(`/api/player-cards/historical-cleanups?${new URLSearchParams(
+      ['seasonEndYear', 'datasetId', 'status', 'limit'].filter(key => filters[key] !== '' && filters[key] != null).map(key => [key, filters[key]]))}`, { signal, timeoutMs: 15000 }),
+    historicalCleanupJob: (id, signal) => request(`/api/player-cards/historical-cleanups/${encodeURIComponent(id)}`, { signal, timeoutMs: 15000 }),
+    historicalCleanupByRequestKey: (key, signal) => request(`/api/player-cards/historical-cleanups/by-request-key?${new URLSearchParams({ key })}`, { signal, timeoutMs: 15000 }),
+    pauseHistoricalCleanup: id => request(`/api/player-cards/historical-cleanups/${encodeURIComponent(id)}/pause`, { method: 'POST', timeoutMs: 15000 }),
+    resumeHistoricalCleanup: id => request(`/api/player-cards/historical-cleanups/${encodeURIComponent(id)}/resume`, { method: 'POST', timeoutMs: 15000 }),
+    cancelHistoricalCleanup: id => request(`/api/player-cards/historical-cleanups/${encodeURIComponent(id)}/cancel`, { method: 'POST', timeoutMs: 15000 }),
     startHistoricalCards: body => request('/api/player-cards/historical-jobs', { method: 'POST', body: {
       seasonEndYear: body.seasonEndYear, sourceId: body.sourceId, referencePublicationId: body.referencePublicationId,
       fromDate: body.fromDate, toDate: body.toDate, idempotencyKey: body.idempotencyKey,

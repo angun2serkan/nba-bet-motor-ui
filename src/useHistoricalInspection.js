@@ -60,9 +60,10 @@ export default function useHistoricalInspection({ api, connected, query, onQuery
   });
   const pinMismatch = datasetRead.value && !historicalDatasetMatches(datasetRead.value, query.datasetId, query.expectedManifestHash);
   const dataset = pinMismatch ? null : datasetRead.value;
+  const inspectable = dataset && dataset.status !== 'deleting';
   const versionKey = historicalInspectionDatasetKey(dataset);
   const selectedDay = query.asOfDateExclusive;
-  const dateValid = dataset && historicalInspectionDate(selectedDay) && selectedDay >= dataset.fromDate && selectedDay <= dataset.toDate;
+  const dateValid = inspectable && historicalInspectionDate(selectedDay) && selectedDay >= dataset.fromDate && selectedDay <= dataset.toDate;
   const daysKey = JSON.stringify([epoch, versionKey, query.dayPage, query.dayPageSize]);
 
   useEffect(() => {
@@ -72,7 +73,7 @@ export default function useHistoricalInspection({ api, connected, query, onQuery
   }, [connected, dataset, query.expectedManifestHash]);
 
   const daysRead = useHistoricalRead({
-    resourceKey: daysKey, enabled: connected && Boolean(dataset),
+    resourceKey: daysKey, enabled: connected && Boolean(inspectable),
     load: signal => api.historicalDatasetDays(dataset.datasetId, { page: query.dayPage, pageSize: query.dayPageSize }, signal),
     validate: value => historicalDaysMatch(value, dataset) && value.days.page === query.dayPage && value.days.pageSize === query.dayPageSize,
     label: 'Maç günü listesi',
@@ -138,7 +139,7 @@ export default function useHistoricalInspection({ api, connected, query, onQuery
     datasetsLoading: datasetsRead.loading, datasetLoading: datasetRead.loading, daysLoading: daysRead.loading,
     dayLoading: dayRead.loading, playersLoading: playersRead.loading, playerLoading: playerRead.loading,
     datasetsError: datasetsRead.error, datasetError: pinMismatch ? 'Seçili veri setinin manifesti bağlantıdaki sabit yayın sürümüyle eşleşmiyor. Başka bir sürüm otomatik seçilmedi.' : datasetRead.error,
-    daysError: daysRead.error, dayError: selectedDay && dataset && !dateValid ? 'Seçilen gün veri setinin tarih aralığında olmalıdır.' : dayRead.error,
+    daysError: daysRead.error, dayError: selectedDay && inspectable && !dateValid ? 'Seçilen gün veri setinin tarih aralığında olmalıdır.' : dayRead.error,
     playersError: playersRead.error, playerError: playerRejected ? mismatch('Oyuncu-gün satırı') : playerRead.error,
     refresh: () => setRefreshToken(value => value + 1), selectDataset, selectDay, selectPlayer,
   };

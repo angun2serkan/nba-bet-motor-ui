@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createHistoricalCommandCoordinator, createHistoricalIntent, historicalJobActive, historicalJobCanCancel,
   historicalJobCanRetry, historicalProductionRequest } from './historicalProduction.js';
-import { createHistoricalCleanupIntent, historicalCleanupPreviewMatches, historicalCleanupSelectionPatch } from './historicalCleanup.js';
+import { createHistoricalCleanupIntent, historicalCleanupFences, historicalCleanupJobValid, historicalCleanupPreviewMatches, historicalCleanupSelectionPatch } from './historicalCleanup.js';
+import useHistoricalCleanupJobs from './useHistoricalCleanupJobs.js';
 
 const newKey = () => globalThis.crypto?.randomUUID?.() || `historical-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 const validId = value => Number.isSafeInteger(value) && value > 0;
@@ -9,7 +10,7 @@ const statuses = ['queued', 'capturing', 'running', 'cancel_requested', 'prepare
 const validJob = job => validId(job?.jobId) && statuses.includes(job.status) && Number.isSafeInteger(job.seasonEndYear)
   && validId(job.referencePublicationId) && typeof job.fromDate === 'string' && typeof job.toDate === 'string';
 
-export default function useHistoricalProduction({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup }) {
+export default function useHistoricalProduction({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup, onCleanupChange }) {
   const coordinator = useRef(null), latest = useRef(null), commandContext = useRef(null);
   if (!coordinator.current) {
     let storage;
@@ -29,27 +30,41 @@ export default function useHistoricalProduction({ api, connected, query, onQuery
   const generation = useRef(0);
   const historyKey = JSON.stringify([query.seasonEndYear, query.jobPage, query.jobPageSize, query.jobStatus]);
   const detailKey = query.jobId || null;
-  latest.current = { query, connected, selectionKey, historyKey, detailKey, onQueryChange, onCleanup };
+  latest.current = { query, connected, selectionKey, historyKey, detailKey, onQueryChange, onCleanup, onCleanupChange };
   const history = historyState?.key === historyKey ? historyState.value : null;
   const job = jobState?.id === detailKey ? jobState.value : null;
   const historyError = historyErrorState?.key === historyKey ? historyErrorState.message : '';
   const jobError = jobErrorState?.id === detailKey ? jobErrorState.message : '';
   const cleanupPreview = cleanupState?.jobId === detailKey ? cleanupState : null;
 
+  function completeCleanup(receipt, followed = true) {
+    const patch = historicalCleanupSelectionPatch(receipt, latest.current.query);
+    if (!followed && !Object.keys(patch).length) return;
+    generation.current++;
+    setCleanupNotice(`${receipt.deletedJobIds.map(id => `#${id}`).join(', ')} çalışmaları${receipt.deletedDatasetId == null ? '' : ` ve #${receipt.deletedDatasetId} veri setinin hesap kayıtları`} kalıcı olarak silindi. Ortak kaynak ve sabit sezon yayınları korundu.`);
+    if (receipt.deletedJobIds.includes(latest.current.detailKey)) { setJobState(null); setJobError(null); }
+    if (Object.keys(patch).length) latest.current.onQueryChange(patch, { replace: true });
+    latest.current.onCleanup?.(receipt);
+    setHistoryState(null); setRefreshToken(token => token + 1);
+  }
+  const cleanupJobs = useHistoricalCleanupJobs({ api, connected, visible, seasonEndYear: query.seasonEndYear,
+    pendingIntent: command.pendingIntent, coordinator: coordinator.current, onCompleted: completeCleanup,
+    onChanged: () => latest.current.onCleanupChange?.() });
+  const targetCleanup = cleanupJobs.jobs.find(item => historicalCleanupFences(item)
+    && (item.jobIds.includes(job?.jobId) || (item.datasetId != null && item.datasetId === job?.datasetId)));
+  const targetDeleting = Boolean(targetCleanup || job?.datasetStatus === 'deleting');
+
   useEffect(() => {
     return coordinator.current.subscribe(value => {
       setCommand(value);
       if (value.acceptedCleanup) {
-        const receipt = value.acceptedCleanup;
-        generation.current++;
         cleanupRequest.current.controller?.abort(); cleanupRequest.current.generation++; cleanupRequest.current.open = false;
         setCleanupState(null); setCleanupConfirmation(''); setCleanupError(''); setCleanupLoading(false);
-        setCleanupNotice(`${receipt.deletedJobIds.map(id => `#${id}`).join(', ')} çalışmaları${receipt.deletedDatasetId == null ? '' : ` ve #${receipt.deletedDatasetId} veri setinin hesap kayıtları`} kalıcı olarak silindi. Ortak kaynak ve sabit sezon yayınları korundu.`);
-        if (receipt.deletedJobIds.includes(latest.current.detailKey)) { setJobState(null); setJobError(null); }
-        const patch = historicalCleanupSelectionPatch(receipt, latest.current.query);
-        if (Object.keys(patch).length) latest.current.onQueryChange(patch, { replace: true });
-        latest.current.onCleanup?.(receipt);
-        setHistoryState(null); setRefreshToken(token => token + 1);
+        if (historicalCleanupJobValid(value.acceptedCleanup)) {
+          cleanupJobs.track(value.acceptedCleanup);
+          if (value.acceptedCleanup.status !== 'succeeded') setCleanupNotice('Temizleme işi kaydedildi. İlerlemesi aşağıdan izlenebilir; sayfa kapansa da devam eder.');
+          setRefreshToken(token => token + 1);
+        } else completeCleanup(value.acceptedCleanup);
         return;
       }
       if (!value.acceptedJob) return;
@@ -140,9 +155,9 @@ export default function useHistoricalProduction({ api, connected, query, onQuery
   try { historicalProductionRequest(preview, selectionKey, 'start', 'validation'); startValid = true; } catch { /* Preview is required. */ }
   try { historicalProductionRequest(preview, selectionKey, 'refresh', 'validation'); refreshValid = true; } catch { /* A verified hash is required. */ }
 
-  function refresh() { setRefreshToken(value => value + 1); }
+  function refresh() { setRefreshToken(value => value + 1); cleanupJobs.refresh(); }
   async function run(kind) {
-    if (!latest.current.connected || coordinator.current.snapshot().action || cleanupRequest.current.open) return;
+    if (!latest.current.connected || coordinator.current.snapshot().action || cleanupRequest.current.open || (kind === 'retry' && targetDeleting)) return;
     setLocalError('');
     try {
       const intent = createHistoricalIntent(kind, { preview, selectionKey, job, idempotencyKey: newKey() });
@@ -162,7 +177,7 @@ export default function useHistoricalProduction({ api, connected, query, onQuery
   }
   async function previewCleanup() {
     const pending = coordinator.current.snapshot();
-    if (!latest.current.connected || pending.action || pending.pendingIntent || pending.storageError || !historicalJobCanRetry(job)) return;
+    if (!latest.current.connected || pending.action || pending.pendingIntent || pending.storageError || targetDeleting || !historicalJobCanRetry(job)) return;
     cleanupRequest.current.controller?.abort();
     const controller = new AbortController(), current = ++cleanupRequest.current.generation, jobId = job.jobId;
     cleanupRequest.current.controller = controller; cleanupRequest.current.open = true;
@@ -196,12 +211,12 @@ export default function useHistoricalProduction({ api, connected, query, onQuery
     actionError: localError || command.actionError,
     canStart: !blocked && !active && startValid, canRefresh: !blocked && !active && refreshValid,
     canCancel: !blocked && !jobLoading && !jobError && historicalJobCanCancel(job),
-    canRetry: !blocked && !active && !jobLoading && !jobError && historicalJobCanRetry(job),
+    canRetry: !blocked && !active && !targetDeleting && !jobLoading && !jobError && historicalJobCanRetry(job),
     cleanupPreview, cleanupLoading, cleanupError, cleanupNotice, cleanupConfirmation, setCleanupConfirmation,
-    cleanupBlockedByProduction: Boolean(active),
-    canPreviewCleanup: !blocked && !active && !jobLoading && !jobError && historicalJobCanRetry(job),
+    cleanupJobs, targetCleanup, targetDeleting,
+    canPreviewCleanup: !blocked && !targetDeleting && !jobLoading && !jobError && historicalJobCanRetry(job),
     canCleanup: connected && !command.action && !command.pendingIntent && !command.storageError && !cleanupLoading
-      && !active && historicalJobCanRetry(job) && cleanupPreview?.canDelete === true && cleanupConfirmation === cleanupPreview.confirmationText,
+      && !targetDeleting && historicalJobCanRetry(job) && cleanupPreview?.canDelete === true && cleanupConfirmation === cleanupPreview.confirmationText,
     previewCleanup, closeCleanup, cleanup,
     refresh, start: () => run('start'), refreshSource: () => run('refresh'), cancel: () => run('cancel'), retry: () => run('retry'), resendPending };
 }

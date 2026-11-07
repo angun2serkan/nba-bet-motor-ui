@@ -31,7 +31,7 @@ const definitions = {
 };
 const statuses = { status: ['pending', 'draft', 'approved'], dataStatus: ['available', 'partial', 'missing'], reviewStatus: ['none', 'pending', 'draft', 'approved'], state: ['saved', 'missing', 'failed'], provider: ['basketball_reference', 'nba'], tab: ['source-imports'], importStatus: ['pending_identity', 'conflict', 'published', 'matched'],
   jobStatus: ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'failed', 'partial', 'interrupted', 'cancelled'],
-  datasetStatus: ['building', 'published', 'failed'], cardHalf: ['H1', 'H2'], cardMode: ['total', 'perGame', 'weightedPerGame'] };
+  datasetStatus: ['building', 'published', 'failed', 'deleting'], cardHalf: ['H1', 'H2'], cardMode: ['total', 'perGame', 'weightedPerGame'] };
 function positive(value, fallback, max = Number.MAX_SAFE_INTEGER) {
   const parsed = Number(value);
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= max ? parsed : fallback;

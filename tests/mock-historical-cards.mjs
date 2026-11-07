@@ -2,7 +2,9 @@
 export function createHistoricalCardsFixture({ now = Date.now } = {}) {
   let scenario = 'historical-ready';
   let production = new Map(), requests = new Map(), nextId = 1001;
-  let cleanupData = new Map(), cleanupReceipts = new Map();
+  let cleanupData = new Map(), cleanupReceipts = new Map(), cleanupJobs = new Map();
+  let loseCleanupResponseOnce = false;
+  const cleanupScenario = () => ['historical-production-cleanup', 'historical-production-durable-cleanup'].includes(scenario);
   const ok = body => ({ status: 200, body: structuredClone(body) });
   const error = (status, detail) => ({ status, body: { title: 'Historical read failed', detail } });
   const knownYears = [2027, 2026, 2025, 2024];
@@ -125,8 +127,8 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
   }
   function seed() {
     production = new Map(); requests = new Map(); nextId = 1001;
-    cleanupData = new Map(); cleanupReceipts = new Map();
-    if (scenario === 'historical-production-cleanup') {
+    cleanupData = new Map(); cleanupReceipts = new Map(); cleanupJobs = new Map(); loseCleanupResponseOnce = false;
+    if (cleanupScenario()) {
       const body = { seasonEndYear: 2026, referencePublicationId: 2631, fromDate: '2025-10-22', toDate: '2025-10-24', sourceId: 701 };
       const first = makeJob({ ...body, idempotencyKey: 'cleanup-old' }, 'frozen');
       Object.assign(first, { _fixed: true, status: 'failed', readyDayCount: 2, readyPlayerDayCount: 6, completedAt: isoTime(now()), lastCompletedDate: '2025-10-23' });
@@ -165,7 +167,9 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
     const jobs = [...production.values()].filter(row => selected.datasetId == null ? row.jobId === jobId : row.datasetId === selected.datasetId)
       .map(materialize).sort((a, b) => a.jobId - b.jobId);
     const blockers = [];
-    if ([...production.values()].some(row => active(materialize(row).status) || materialize(row).status === 'prepared')) blockers.push('Devam eden üretim tamamlandıktan sonra temizleyebilirsiniz.');
+    if (scenario !== 'historical-production-durable-cleanup' && [...production.values()].some(row => active(materialize(row).status) || materialize(row).status === 'prepared')) blockers.push('Devam eden üretim tamamlandıktan sonra temizleyebilirsiniz.');
+    if ([...cleanupJobs.values()].some(({ job }) => !['succeeded', 'cancelled'].includes(job.status)
+      && (job.jobIds.includes(jobId) || (job.datasetId != null && job.datasetId === selected.datasetId)))) blockers.push('Bu kapsam için temizleme işi zaten var.');
     if (jobs.some(row => !terminal(row.status) || row.datasetStatus === 'published')) blockers.push('Yalnız durmuş ve yayımlanmamış kayıtlar silinebilir.');
     const counts = { jobs: jobs.length, datasets: selected.datasetId == null ? 0 : 1,
       ...(cleanupData.get(selected.datasetId) || { days: selected.readyDayCount || 0, playerDays: selected.readyPlayerDayCount || 0,
@@ -179,11 +183,26 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
   function cleanup(jobId, body) {
     const identity = JSON.stringify({ jobId, body }), old = cleanupReceipts.get(body.idempotencyKey);
     if (old) return old.identity === identity ? ok({ ...old.receipt, reused: true }) : error(409, 'İstek anahtarı başka silme kapsamına ait.');
+    const existing = [...cleanupJobs.values()].find(({ job }) => job.idempotencyKey === body.idempotencyKey);
+    if (existing) return existing.identity === identity ? { status: 202, body: structuredClone(existing.job) } : error(409, 'İstek anahtarı başka silme kapsamına ait.');
     if (typeof body.idempotencyKey !== 'string' || !body.idempotencyKey.trim()) return error(400, 'İstek anahtarı gerekli.');
     const preview = cleanupPreview(jobId); if (preview.status !== 200) return preview;
     const value = preview.body;
     if (!value.canDelete || value.scopeFingerprint !== body.expectedFingerprint) return error(409, 'Silme kapsamı değişti; yeniden kontrol edin.');
     if (body.confirmation !== value.confirmationText) return error(400, 'Onay metnini aynen yazın.');
+    if (scenario === 'historical-production-durable-cleanup') {
+      const job = { cleanupId: '01010101-0101-4101-8101-010101010101', jobId, datasetId: value.datasetId,
+        seasonEndYear: value.seasonEndYear, jobIds: value.jobIds, idempotencyKey: body.idempotencyKey,
+        scopeFingerprint: value.scopeFingerprint, expectedCounts: value.counts,
+        deletedCounts: { jobs: 0, datasets: 0, days: 0, playerDays: 0, windows: 0, halves: 0 },
+        status: 'queued', phase: 'validating', createdAt: isoTime(now()), startedAt: null, completedAt: null,
+        heartbeatAt: null, destructiveStartedAt: null, errorCode: null, message: null,
+        canPause: true, canResume: false, canCancel: true, receipt: null };
+      cleanupJobs.set(job.cleanupId, { identity, job });
+      for (const id of value.jobIds) Object.assign(production.get(id), { datasetStatus: 'deleting', cleanupJobId: job.cleanupId });
+      if (loseCleanupResponseOnce) { loseCleanupResponseOnce = false; return error(502, 'Temizleme kaydedildi ancak kabul yanıtı kayboldu.'); }
+      return { status: 202, body: structuredClone(job) };
+    }
     const receipt = { cleanupId: '01010101-0101-4101-8101-010101010101', jobId, deletedDatasetId: value.datasetId,
       deletedJobIds: value.jobIds, counts: value.counts, deletedAt: isoTime(now()), reused: false };
     for (const id of value.jobIds) production.delete(id);
@@ -191,16 +210,29 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
     return ok(receipt);
   }
   function productionRead(url) {
-    if (scenario === 'historical-production-cleanup' && url.pathname.startsWith('/api/player-cards/historical-datasets')) {
+    if (url.pathname === '/api/player-cards/historical-cleanups') {
+      const year = url.searchParams.get('seasonEndYear'), status = url.searchParams.get('status'), dataset = url.searchParams.get('datasetId');
+      return ok([...cleanupJobs.values()].map(value => value.job).filter(job => (!year || job.seasonEndYear === Number(year))
+        && (!status || job.status === status) && (!dataset || job.datasetId === Number(dataset))));
+    }
+    if (url.pathname === '/api/player-cards/historical-cleanups/by-request-key') {
+      const key = url.searchParams.get('key'), entry = [...cleanupJobs.values()].find(({ job }) => job.idempotencyKey === key);
+      return entry ? ok(entry.job) : cleanupReceipts.has(key) ? ok(cleanupReceipts.get(key).receipt) : error(404, 'Temizleme işi bulunamadı.');
+    }
+    const cleanupJob = url.pathname.match(/^\/api\/player-cards\/historical-cleanups\/([a-f0-9-]+)$/);
+    if (cleanupJob) return cleanupJobs.has(cleanupJob[1]) ? ok(cleanupJobs.get(cleanupJob[1]).job) : error(404, 'Temizleme işi bulunamadı.');
+    if (cleanupScenario() && url.pathname.startsWith('/api/player-cards/historical-datasets')) {
       const dataset = id => {
         const counts = cleanupData.get(id); if (!counts) return null;
         const published = id === 802;
+        const owner = [...cleanupJobs.values()].find(({ job }) => job.datasetId === id && !['succeeded', 'cancelled'].includes(job.status))?.job;
         return { datasetId: id, seasonEndYear: 2026, fromDate: '2025-10-22', toDate: '2025-10-24', sourceId: 701, snapshotId: 601,
           sourceHash: '7'.repeat(64), referencePublicationId: 2631, referenceManifestHash: 'b'.repeat(64), profileId: 501,
           profileHash: '5'.repeat(64), profileVersion: published ? 'daily-state-v3' : 'daily-state-v2', calculatorVersion: 'player-cards-calculator-v1',
           numericContractVersion: 'decimal-mathpow-v1', contractVersion: 'historical-player-day-v2', datasetHash: String(id % 10).repeat(64),
-          status: published ? 'published' : 'building', expectedDayCount: 3, expectedPlayerDayCount: 9, readyDayCount: counts.days,
-          readyPlayerDayCount: counts.playerDays, createdAt: '2026-11-01T12:00:00Z', publishedAt: published ? '2026-11-02T10:00:00Z' : null,
+          status: published ? 'published' : owner ? 'deleting' : 'building', cleanupJobId: owner?.cleanupId ?? null,
+          expectedDayCount: 3, expectedPlayerDayCount: 9, readyDayCount: owner ? 0 : counts.days,
+          readyPlayerDayCount: owner ? 0 : counts.playerDays, createdAt: '2026-11-01T12:00:00Z', publishedAt: published ? '2026-11-02T10:00:00Z' : null,
           manifestHash: published ? 'a'.repeat(64) : null, publicationJobId: published ? 1003 : null };
       };
       const page = Number(url.searchParams.get('page') || 1), pageSize = Number(url.searchParams.get('pageSize') || 25);
@@ -243,6 +275,17 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
   function mutate(method, url, body = {}) {
     if (!scenario.startsWith('historical-production-')) return error(405, 'Bu fixture yalnız salt okunur tarihsel seçim ve önizlemeyi destekler.');
     if (method !== 'POST') return error(405, 'Bu işlem POST gerektirir.');
+    const control = url.pathname.match(/^\/api\/player-cards\/historical-cleanups\/([a-f0-9-]+)\/(pause|resume|cancel)$/);
+    if (control) {
+      const entry = cleanupJobs.get(control[1]); if (!entry) return error(404, 'Temizleme işi bulunamadı.');
+      const { job } = entry, kind = control[2];
+      if (!job[{ pause: 'canPause', resume: 'canResume', cancel: 'canCancel' }[kind]]) return error(409, 'İş bu işlem için uygun değil.');
+      Object.assign(job, kind === 'pause' ? { status: 'paused', canPause: false, canResume: true }
+        : kind === 'resume' ? { status: 'queued', canPause: true, canResume: false }
+          : { status: 'cancelled', canPause: false, canResume: false, canCancel: false, completedAt: isoTime(now()) });
+      if (kind === 'cancel') for (const id of job.jobIds) Object.assign(production.get(id), { datasetStatus: 'building', cleanupJobId: null });
+      return ok(job);
+    }
     const cleanupMatch = url.pathname.match(/^\/api\/player-cards\/historical-jobs\/(\d+)\/cleanup$/);
     if (cleanupMatch) return cleanup(Number(cleanupMatch[1]), body);
     if (scenario === 'historical-production-unavailable') return error(503, 'Üretim worker hazır değil.');
@@ -274,6 +317,7 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
       if (!terminal(materialize(parent).status) || [...production.values()].some(job => job.parentJobId === parent.jobId))
         return error(409, 'Yeniden deneme için son durmuş çalışmayı seçin.');
       const values = materialize(parent);
+      if (values.datasetStatus === 'deleting') return error(409, 'Veri seti temizleme için ayrıldı.');
       row = makeJob({ ...values, idempotencyKey: body.idempotencyKey }, values.sourceSelectionMode, values);
       for (const field of ['sourceId', 'datasetId', 'profileId', 'sourceSelectionMode', 'expectedSourceHash', 'datasetHash', 'expectedDayCount', 'expectedPlayerDayCount', 'readyDayCount', 'readyPlayerDayCount']) row[field] = values[field];
     } else {
@@ -291,8 +335,28 @@ export function createHistoricalCardsFixture({ now = Date.now } = {}) {
   return {
     reset(control = {}) {
       if (control.scenario?.startsWith('historical-')) { scenario = control.scenario; seed(); }
+      if (typeof control.loseCleanupResponseOnce === 'boolean') loseCleanupResponseOnce = control.loseCleanupResponseOnce;
+      if (control.advanceCleanup) this.stepCleanup(control.advanceCleanup);
     },
-    snapshot: () => ({ sources: scenario === 'historical-production-cleanup' ? 1 : 0, datasets: cleanupData.size, jobs: production.size,
+    stepCleanup(cleanupId) {
+      const entry = cleanupJobs.get(cleanupId); if (!entry || !['queued', 'running'].includes(entry.job.status)) return;
+      const { job } = entry;
+      job.status = 'running'; job.startedAt ??= isoTime(now()); job.heartbeatAt = isoTime(now());
+      const phase = ['halves', 'windows', 'playerDays', 'days', 'jobs', 'datasets'].find(key => job.deletedCounts[key] < job.expectedCounts[key]);
+      if (phase) {
+        job.phase = phase; job.deletedCounts[phase] = job.expectedCounts[phase]; job.destructiveStartedAt ??= isoTime(now()); job.canCancel = false;
+        if (cleanupData.has(job.datasetId) && phase in cleanupData.get(job.datasetId)) cleanupData.get(job.datasetId)[phase] = 0;
+      }
+      if (Object.keys(job.expectedCounts).every(key => job.deletedCounts[key] === job.expectedCounts[key])) {
+        for (const id of job.jobIds) production.delete(id);
+        cleanupData.delete(job.datasetId);
+        job.status = 'succeeded'; job.phase = 'completed'; job.canPause = false; job.completedAt = isoTime(now());
+        job.receipt = { cleanupId, jobId: job.jobId, deletedDatasetId: job.datasetId, deletedJobIds: job.jobIds,
+          counts: job.expectedCounts, deletedAt: isoTime(now()), reused: false };
+        cleanupReceipts.set(job.idempotencyKey, { identity: entry.identity, receipt: job.receipt });
+      }
+    },
+    snapshot: () => ({ sources: cleanupScenario() ? 1 : 0, datasets: cleanupData.size, jobs: production.size,
       playerDays: [...cleanupData.values()].reduce((sum, value) => sum + value.playerDays, 0) }),
     handle(method, url, body) {
       if (!url.pathname.startsWith('/api/player-cards/historical-')) return null;

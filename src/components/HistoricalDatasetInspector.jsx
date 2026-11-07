@@ -10,7 +10,7 @@ import '../historicalInspection.css';
 const timestamp = value => value ? new Date(value).toLocaleString('tr-TR') : '—';
 const coverageLabel = value => ({ complete: 'Tam kapsam', review_games_excluded: 'İnceleme bekleyen maçlar dışlandı', all_observed_games_excluded: 'Bütün gözlenen maçlar dışlandı' }[value] || dailyStatusLabel(value));
 const excludedPlayerGamesLabel = value => value == null ? 'Bilinmiyor' : integer(value);
-const stateLabel = value => ({ building: 'Hazırlanıyor', published: 'Yayımlandı', pending: 'Henüz hesaplanmadı', ready: 'Kaydedildi' }[value] || dailyStatusLabel(value));
+const stateLabel = value => ({ building: 'Hazırlanıyor', published: 'Yayımlandı', deleting: 'Temizleme için ayrıldı', pending: 'Henüz hesaplanmadı', ready: 'Kaydedildi' }[value] || dailyStatusLabel(value));
 const ErrorNotice = ({ message }) => message ? <p className="notice danger" role="alert">{message}</p> : null;
 function Status({ value }) { return <span className={`badge ${value === 'published' ? 'success' : dailyStatusTone(value)}`}>{stateLabel(value)}</span>; }
 function Support({ value, effective = false }) {
@@ -85,10 +85,13 @@ export default function HistoricalDatasetInspector({ api, connected, query, onQu
   const { datasets, dataset, days, day, players, playerDetail, datasetsLoading, datasetLoading, daysLoading, dayLoading, playersLoading, playerLoading,
     datasetsError, datasetError, daysError, dayError, playersError, playerError } = inspection;
   const [playerFilter, setPlayerFilter] = useState(query.playerFilterId ? String(query.playerFilterId) : ''), [filterError, setFilterError] = useState('');
-  const datasetHeading = useRef(null), playersHeading = useRef(null);
+  const datasetHeading = useRef(null), playersHeading = useRef(null), focusedDataset = useRef(null), focusedDay = useRef(null);
   useEffect(() => { setPlayerFilter(query.playerFilterId ? String(query.playerFilterId) : ''); setFilterError(''); }, [query.playerFilterId]);
-  useEffect(() => { if (dataset) { datasetHeading.current?.focus({ preventScroll: true }); datasetHeading.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); } }, [dataset?.datasetId]);
-  useEffect(() => { if (day) { playersHeading.current?.focus({ preventScroll: true }); playersHeading.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); } }, [day?.datasetId, day?.asOfDateExclusive]);
+  useEffect(() => { if (dataset && focusedDataset.current !== dataset.datasetId) { focusedDataset.current = dataset.datasetId;
+    datasetHeading.current?.focus({ preventScroll: true }); datasetHeading.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); } }, [dataset?.datasetId]);
+  useEffect(() => { const key = day && `${day.datasetId}:${day.asOfDateExclusive}`;
+    if (day && focusedDay.current !== key) { focusedDay.current = key;
+      playersHeading.current?.focus({ preventScroll: true }); playersHeading.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); } }, [day?.datasetId, day?.asOfDateExclusive]);
   const numericReady = historicalNumericReady(dataset, query.expectedManifestHash);
   function filterPlayers(event) {
     event.preventDefault(); const id = playerFilter ? Number(playerFilter) : null;
@@ -98,7 +101,7 @@ export default function HistoricalDatasetInspector({ api, connected, query, onQu
   const selectedPlayerName = players?.players.items.find(row => row.playerId === query.playerId)?.playerName;
   return <section className="panel historical-dataset-inspector" aria-labelledby="historical-inspector-title">
     <div className="section-heading"><div><h3 id="historical-inspector-title" ref={headingRef} tabIndex={-1}>Tarihsel veri setlerini incele</h3><p className="muted small">{query.seasonEndYear ? `${season(query.seasonEndYear)} sezonu` : 'Tüm sezonlar'} · Kayıtları incelemek üretim başlatmaz. Seçilen veri seti kendi kaynak ve sabit yayın sürümünde kalır.</p></div><button type="button" className="secondary-button" disabled={!connected || datasetsLoading || datasetLoading} onClick={() => inspection.refresh()}>Veri setlerini yenile</button></div>
-    <label className="field historical-dataset-filter">Veri seti durumu<select value={query.datasetStatus} disabled={!connected} onChange={event => onQueryChange({ datasetStatus: event.target.value, datasetPage: 1 })}><option value="">Tüm durumlar</option><option value="building">Hazırlanıyor</option><option value="published">Yayımlandı</option><option value="failed">Başarısız</option></select></label>
+    <label className="field historical-dataset-filter">Veri seti durumu<select value={query.datasetStatus} disabled={!connected} onChange={event => onQueryChange({ datasetStatus: event.target.value, datasetPage: 1 })}><option value="">Tüm durumlar</option><option value="building">Hazırlanıyor</option><option value="published">Yayımlandı</option><option value="failed">Başarısız</option><option value="deleting">Temizleme için ayrıldı</option></select></label>
     <ErrorNotice message={datasetsError} />{datasetsLoading && <p className="muted small" role="status">Veri setleri yükleniyor…</p>}
     {datasets && <>{datasets.items.length ? <TableRegion label="Tarihsel veri setleri"><table className="historical-datasets-table"><thead><tr><th>Veri seti</th><th>Sezon ve kapsam</th><th>Sabit yayın</th><th>Durum</th><th>Hazır gün</th><th>Yayın zamanı</th><th>İşlem</th></tr></thead><tbody>{datasets.items.map(row => <tr key={row.datasetId} className={query.datasetId === row.datasetId ? 'selected-row' : ''}><th scope="row">#{row.datasetId}</th><td>{season(row.seasonEndYear)}<small className="historical-cell-support">{date(row.fromDate)} – {date(row.toDate)}</small></td><td>#{row.referencePublicationId}</td><td><Status value={row.status} /></td><td>{integer(row.readyDayCount)} / {integer(row.expectedDayCount)}</td><td>{timestamp(row.publishedAt)}</td><td><button type="button" className="small-button" aria-label={`#${row.datasetId} veri setini incele`} onClick={() => inspection.selectDataset(row)}>Veri setini incele</button></td></tr>)}</tbody></table></TableRegion> : <p className="empty">Bu filtreye uygun veri seti bulunmuyor.</p>}
       <Pagination data={datasets} loading={datasetsLoading || !connected} onPage={datasetPage => onQueryChange({ datasetPage })} onPageSize={datasetPageSize => onQueryChange({ datasetPageSize, datasetPage: 1 })} /></>}
@@ -106,9 +109,13 @@ export default function HistoricalDatasetInspector({ api, connected, query, onQu
     {dataset ? <div className="historical-selected-dataset" role="region" aria-labelledby="historical-dataset-title">
       <div className="section-heading"><div><h3 id="historical-dataset-title" ref={datasetHeading} tabIndex={-1}>Veri seti #{dataset.datasetId}</h3><p className="muted small">{season(dataset.seasonEndYear)} · {date(dataset.fromDate)} – {date(dataset.toDate)} · sabit yayın #{dataset.referencePublicationId}</p></div><Status value={dataset.status} /></div>
       <div className="metrics historical-inspection-metrics"><div><span>Beklenen maç günü</span><strong>{integer(dataset.expectedDayCount)}</strong></div><div><span>Hazır maç günü</span><strong>{integer(dataset.readyDayCount)}</strong></div><div><span>Beklenen oyuncu-gün</span><strong>{integer(dataset.expectedPlayerDayCount)}</strong></div><div><span>Hazır oyuncu-gün</span><strong>{integer(dataset.readyPlayerDayCount)}</strong></div></div>
-      {!numericReady && <p className="notice warning" role="status">Bu veri setinin doğrulanmış yayını yok. Gün ve oyuncu kapsamı incelenebilir; sayısal oyuncu-gün ayrıntıları yalnız doğrulanmış yayında açılır.</p>}
+      {dataset.status === 'deleting' ? <p className="notice warning" role="status">Bu veri seti temizleme için ayrıldı. Kısmen silinen kayıtlar tutarlı bir veri seti olarak gösterilmez; gün ve oyuncu ayrıntıları kapalıdır.
+        {dataset.cleanupJobId && <> <a href={`#historical-cleanup-${dataset.cleanupJobId}`} onClick={event => {
+          event.preventDefault(); document.getElementById(`historical-cleanup-${dataset.cleanupJobId}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }}>Temizleme ilerlemesini göster</a></>}
+      </p> : !numericReady && <p className="notice warning" role="status">Bu veri setinin doğrulanmış yayını yok. Gün ve oyuncu kapsamı incelenebilir; sayısal oyuncu-gün ayrıntıları yalnız doğrulanmış yayında açılır.</p>}
       <SourceMetadata dataset={dataset} />
-      <h4>Maç günleri</h4><p className="form-help">Her tarih, o gün başlamadan önce bilinen durumu temsil eder. Hesaplanmayı bekleyen günler de dondurulmuş maç takviminden gösterilir.</p>
+      {dataset.status !== 'deleting' && <><h4>Maç günleri</h4><p className="form-help">Her tarih, o gün başlamadan önce bilinen durumu temsil eder. Hesaplanmayı bekleyen günler de dondurulmuş maç takviminden gösterilir.</p></>}
       <ErrorNotice message={daysError} />{daysLoading && <p className="muted small" role="status">Maç günleri yükleniyor…</p>}
       {days && <>{days.days.items.length ? <TableRegion label="Veri setinin maç günleri"><table className="historical-days-table"><thead><tr><th>Tarih</th><th>Maç / dışlanan</th><th>Durum</th><th>Beklenen oyuncu</th><th>Kaydedilen oyuncu</th><th>İşlem</th></tr></thead><tbody>{days.days.items.map(row => <tr key={row.asOfDateExclusive} className={query.asOfDateExclusive === row.asOfDateExclusive ? 'selected-row' : ''}><th scope="row">{date(row.asOfDateExclusive)}</th><td>{integer(row.gameCount)} / {integer(row.excludedGameCount)}</td><td><Status value={row.status} /></td><td>{integer(row.expectedPlayerCount)}</td><td>{integer(row.storedPlayerCount)}</td><td><button type="button" className="small-button" aria-label={`${row.asOfDateExclusive} gününü incele`} onClick={() => inspection.selectDay(row)}>Günü incele</button></td></tr>)}</tbody></table></TableRegion> : <p className="empty">Bu veri setinde gösterilecek maç günü bulunmuyor.</p>}
         <Pagination data={days.days} loading={daysLoading || !connected} onPage={dayPage => onQueryChange({ dayPage })} onPageSize={dayPageSize => onQueryChange({ dayPageSize, dayPage: 1 })} /></>}
