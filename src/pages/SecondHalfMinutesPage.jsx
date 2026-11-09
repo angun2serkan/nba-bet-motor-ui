@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import Pagination from '../components/Pagination.jsx';
 import SecondHalfGameCards from '../components/SecondHalfGameCards.jsx';
+import SecondHalfHalftimeInput from '../components/SecondHalfHalftimeInput.jsx';
 import { date, integer, season } from '../format.js';
 import './secondHalfMinutes.css';
 
@@ -100,6 +101,7 @@ function GamePreflightDetails({ api, connected, game, report }) {
       <ul className="minutes-preflight-reasons">{game.reasonCodes.map(reason => <li key={reason}>{reasonLabels[reason] ?? reason} <code>{reason}</code></li>)}</ul>
     </details>}
     <PeriodTable periods={game.periods} />
+    <SecondHalfHalftimeInput api={api} connected={connected} game={game} report={report} />
     <SecondHalfGameCards api={api} connected={connected} game={game} report={report} />
   </div>;
 }

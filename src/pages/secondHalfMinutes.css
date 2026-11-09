@@ -20,6 +20,9 @@
 .minutes-player-card { margin-top: 12px; padding: 10px; border: 1px solid #e5e9ef; border-radius: 7px; background: white; }
 .minutes-player-card > p + p { margin-top: 4px; }
 .minutes-player-card .table-scroll { margin-top: 8px; }
+.minutes-halftime-warnings { padding-left: 28px; }
+.minutes-halftime-secondary { display: block; margin-top: 3px; }
+.minutes-halftime-note { margin-top: 10px; }
 
 @media (max-width: 650px) {
   .minutes-preflight .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
