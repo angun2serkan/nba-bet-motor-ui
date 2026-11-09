@@ -43,6 +43,11 @@ export function createApi(baseUrl = '') {
   }
   return {
     secondHalfMinutesPreflight: signal => request('/api/models/second-half-minutes/preflight', { signal }),
+    secondHalfMinutesGameCards: (gameId, playerIds, expectedManifestHash, signal) => {
+      const params = new URLSearchParams({ expectedManifestHash });
+      for (const playerId of playerIds) params.append('playerIds', playerId);
+      return request(`/api/models/second-half-minutes/games/${encodeURIComponent(gameId)}/cards?${params}`, { signal });
+    },
     halftimeGames: (night, signal) => request(`/api/halftime/games?${new URLSearchParams({ night })}`, { signal }),
     nbaHalftimeObservation: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/nba-observation`, { signal }),
     bilyonerHalftimeObservations: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/bilyoner-observations`, { signal }),

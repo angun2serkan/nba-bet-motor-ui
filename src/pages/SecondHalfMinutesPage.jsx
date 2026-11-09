@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import Pagination from '../components/Pagination.jsx';
+import SecondHalfGameCards from '../components/SecondHalfGameCards.jsx';
 import { date, integer, season } from '../format.js';
 import './secondHalfMinutes.css';
 
@@ -81,7 +82,7 @@ function PeriodTable({ periods }) {
   </table></div>;
 }
 
-function GamePreflightDetails({ game }) {
+function GamePreflightDetails({ api, connected, game, report }) {
   return <div id={`preflight-game-${game.gameId}`}>
     <p className="muted small">Maç #{game.gameId}{game.brefGameId && ` · ${game.brefGameId}`}
       {game.overtimeCount > 0 && ` · ${game.overtimeCount} uzatma`}</p>
@@ -99,6 +100,7 @@ function GamePreflightDetails({ game }) {
       <ul className="minutes-preflight-reasons">{game.reasonCodes.map(reason => <li key={reason}>{reasonLabels[reason] ?? reason} <code>{reason}</code></li>)}</ul>
     </details>}
     <PeriodTable periods={game.periods} />
+    <SecondHalfGameCards api={api} connected={connected} game={game} report={report} />
   </div>;
 }
 
@@ -180,7 +182,7 @@ export default function SecondHalfMinutesPage({ api, connected, query, onQueryCh
             <td><button className="small-button" type="button" aria-expanded={expanded} aria-controls={expanded ? `preflight-game-${game.gameId}` : undefined}
               aria-label={`${game.awayTeam || 'Deplasman'} – ${game.homeTeam || 'Ev sahibi'} maç ayrıntıları`}
               onClick={() => setSelectedGameId(expanded ? null : game.gameId)}>{expanded ? 'Kapat' : 'Göster'}</button></td>
-          </tr>{expanded && <tr><td colSpan={6}><GamePreflightDetails game={game} /></td></tr>}</Fragment>;
+          </tr>{expanded && <tr><td colSpan={6}><GamePreflightDetails api={api} connected={connected} game={game} report={report} /></td></tr>}</Fragment>;
         })}</tbody>
       </table></div>}
       {!visibleGames.length && <p className="empty">Seçili kapsamda maç kaydı yok.</p>}
