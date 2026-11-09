@@ -52,6 +52,12 @@ export default function Sidebar({ route, collapsed, onCollapse }) {
           aria-current={route.path === paths.halftimeOdds ? 'page' : undefined} title={collapsed ? 'Devre Arası Oranları' : undefined}>
           <span className="sidebar-icon" aria-hidden="true">O</span><span className="sidebar-label">Devre Arası Oranları</span>
         </a>
+        <div className="sidebar-section"><p className="sidebar-section-label">Modeller</p>
+          <a href={route.href(paths.secondHalfMinutes)} onClick={event => link(event, paths.secondHalfMinutes)}
+            aria-current={route.path === paths.secondHalfMinutes ? 'page' : undefined} title={collapsed ? 'Modeller · İkinci yarı süreleri' : undefined}>
+            <span className="sidebar-icon" aria-hidden="true">M</span><span className="sidebar-label">İkinci yarı süreleri</span>
+          </a>
+        </div>
       </nav>
 
       <p className="sidebar-bottom sidebar-label">Takımlar, maçlar ve kadrolar</p>

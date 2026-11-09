@@ -8,11 +8,13 @@ export const paths = {
   annualCards: '/player-cards/annual',
   historicalCards: '/player-cards/historical',
   halftimeOdds: '/halftime',
+  secondHalfMinutes: '/models/second-half-minutes',
 };
 const common = { seasonEndYear: '', team: '', page: 1, pageSize: 25 };
 const definitions = {
   [paths.teams]: {},
   [paths.halftimeOdds]: { night: '', nbaGameId: null },
+  [paths.secondHalfMinutes]: { preflightScope: 'all', page: 1, pageSize: 25 },
   [paths.players]: { seasonEndYear: '', search: '', teamSeasonId: null, page: 1, pageSize: 25 },
   [paths.dailyCards]: { seasonEndYear: '', fromDate: '', toDate: '', asOfDateExclusive: '', annualPublicationId: null, jobId: null, publicationId: null, stateId: null, page: 1, pageSize: 25 },
   [paths.annualCards]: { seasonEndYear: '', jobId: null, publicationId: null, cardId: null, page: 1, pageSize: 25 },
@@ -33,7 +35,8 @@ const definitions = {
 };
 const statuses = { status: ['pending', 'draft', 'approved'], dataStatus: ['available', 'partial', 'missing'], reviewStatus: ['none', 'pending', 'draft', 'approved'], state: ['saved', 'missing', 'failed'], provider: ['basketball_reference', 'nba'], tab: ['source-imports'], importStatus: ['pending_identity', 'conflict', 'published', 'matched'],
   jobStatus: ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'failed', 'partial', 'interrupted', 'cancelled'],
-  datasetStatus: ['building', 'published', 'failed', 'deleting'], cardHalf: ['H1', 'H2'], cardMode: ['total', 'perGame', 'weightedPerGame'] };
+  datasetStatus: ['building', 'published', 'failed', 'deleting'], cardHalf: ['H1', 'H2'], cardMode: ['total', 'perGame', 'weightedPerGame'],
+  preflightScope: ['all', 'opening-week', 'opening-game'] };
 function positive(value, fallback, max = Number.MAX_SAFE_INTEGER) {
   const parsed = Number(value);
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= max ? parsed : fallback;

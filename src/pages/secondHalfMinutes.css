@@ -1,0 +1,20 @@
+.minutes-preflight .section-heading { flex-wrap: wrap; }
+.minutes-preflight-filters { align-items: start; }
+.minutes-preflight-hash { overflow-wrap: anywhere; }
+.minutes-preflight > .table-scroll { margin-top: 14px; }
+.minutes-preflight-games { table-layout: fixed; min-width: 740px; }
+.minutes-preflight-games > thead > tr > th { white-space: normal; }
+.minutes-preflight-games > tbody > tr > th { text-align: left; }
+.minutes-preflight-games > tbody > tr > th,
+.minutes-preflight-games > tbody > tr > td { white-space: normal; }
+.minutes-preflight-games > tbody > tr > td[colspan] { text-align: left; background: #f8fafc; }
+.minutes-preflight-evidence { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; margin: 10px 0; }
+.minutes-preflight-evidence dt { font-weight: 600; }
+.minutes-preflight-evidence dd { margin: 0; }
+.minutes-preflight-reasons { margin: 0 0 10px; padding-left: 20px; }
+.minutes-preflight-reasons code { overflow-wrap: anywhere; }
+
+@media (max-width: 650px) {
+  .minutes-preflight .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .minutes-preflight .metrics > div:nth-child(2) { border-right: 0; }
+}

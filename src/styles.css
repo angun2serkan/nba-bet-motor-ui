@@ -255,7 +255,7 @@ a:focus-visible { outline: 3px solid #ffc49c; outline-offset: 3px; }
 .app-shell { --sidebar-width: 230px; }
 .app-shell.sidebar-is-collapsed { --sidebar-width: 78px; }
 .app-content { max-width: none; width: calc(100% - var(--sidebar-width)); margin: 0 0 0 var(--sidebar-width); padding: 30px 30px 16px; }
-.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; width: var(--sidebar-width); background: #fff; border-right: 1px solid #e0e5eb; display: flex; flex-direction: column; padding: 24px 16px; }
+.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; width: var(--sidebar-width); background: #fff; border-right: 1px solid #e0e5eb; display: flex; flex-direction: column; padding: 24px 16px; overflow-y: auto; }
 .sidebar-brand { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 750; white-space: nowrap; }
 .brand-mark { display: grid; place-content: center; flex: 0 0 35px; width: 35px; height: 35px; border-radius: 10px; background: #bf5020; color: #fff; font-size: 19px; }
 .sidebar-collapse, .sidebar-mobile-close { display: flex; align-items: center; gap: 14px; padding: 8px 10px; margin: 25px 0 18px; color: #687589; background: #f8fafc; border: 1px solid #e4e9ef; font-size: 12px; }

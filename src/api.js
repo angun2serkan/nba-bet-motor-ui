@@ -35,13 +35,14 @@ export function createApi(baseUrl = '') {
         503: 'Backend veya veritabanı henüz hazır değil. Biraz sonra tekrar deneyin.',
       };
       const validation = Object.values(data?.errors || {}).flat().join(' ');
-      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import', 'Invalid ESPN depth identities', 'ESPN depth identities changed'].includes(data?.title) || path.startsWith('/api/player-cards/') || path.startsWith('/api/halftime/') ? data?.detail : '';
+      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import', 'Invalid ESPN depth identities', 'ESPN depth identities changed'].includes(data?.title) || path.startsWith('/api/player-cards/') || path.startsWith('/api/halftime/') || path.startsWith('/api/models/') ? data?.detail : '';
       throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status, data);
     }
     if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
     return data;
   }
   return {
+    secondHalfMinutesPreflight: signal => request('/api/models/second-half-minutes/preflight', { signal }),
     halftimeGames: (night, signal) => request(`/api/halftime/games?${new URLSearchParams({ night })}`, { signal }),
     nbaHalftimeObservation: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/nba-observation`, { signal }),
     bilyonerHalftimeObservations: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/bilyoner-observations`, { signal }),

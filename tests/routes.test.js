@@ -66,6 +66,23 @@ test('queries belong to each page and default values leave compact links', () =>
   assert.equal(routeHref(paths.boxScores, { page: 1, pageSize: 25, scopeNo: 0, gameId: null }), '#/list/box-scores');
   assert.equal(parseRoute('#/list/depth-charts?state=failed&team=OKC&pageSize=100').query.state, 'failed');
 });
+test('minutes preflight bookmarks keep the pilot view and GET never sends route filters', async () => {
+  const route = parseRoute('#/models/second-half-minutes?preflightScope=opening-week&page=2&pageSize=50&fromDate=2023-10-24');
+  assert.deepEqual(route, { path: paths.secondHalfMinutes, query: { preflightScope: 'opening-week', page: 2, pageSize: 50 } });
+  assert.equal(parseRoute('#/models/second-half-minutes?preflightScope=unknown').query.preflightScope, 'all');
+  const original = globalThis.fetch;
+  const controller = new AbortController();
+  globalThis.fetch = async (url, options) => {
+    assert.equal(url, 'http://localhost:5080/api/models/second-half-minutes/preflight');
+    assert.equal(options.method ?? 'GET', 'GET');
+    assert.equal(options.signal, controller.signal);
+    return Response.json({ seasonEndYear: 2024, games: [] });
+  };
+  try {
+    const report = await createApi('http://localhost:5080').secondHalfMinutesPreflight(controller.signal);
+    assert.deepEqual(report, { seasonEndYear: 2024, games: [] });
+  } finally { globalThis.fetch = original; }
+});
 test('new list and resource-specific options endpoints carry pagination and filters', async () => {
   const original = globalThis.fetch; const calls = [];
   globalThis.fetch = async url => { calls.push(new URL(url)); return Response.json({ items: [], total: 0, page: 2, pageSize: 25 }); };
