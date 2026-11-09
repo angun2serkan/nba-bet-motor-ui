@@ -24,6 +24,7 @@ import { readSidebarPreference, writeSidebarPreference } from './sidebar.js';
 
 const api = createApi(import.meta.env.VITE_API_BASE_URL || '');
 const HistoricalPlayerCardsPage = lazy(() => import('./pages/HistoricalPlayerCardsPage.jsx'));
+const HalftimeOddsPage = lazy(() => import('./pages/HalftimeOddsPage.jsx'));
 export default function App() {
   const route = useHashRoute();
   const [connection, setConnection] = useState('checking');
@@ -33,9 +34,10 @@ export default function App() {
   const draftCache = useRef(new Map());
   const layoutDraftCache = useRef(new Map());
   const sourceDraftCache = useRef(new Map());
+  const halftimeDraftCache = useRef(new Map());
   useEffect(() => {
     const preserveDrafts = event => {
-      if ([...draftCache.current.values(), ...layoutDraftCache.current.values(), ...sourceDraftCache.current.values()].some(value => value.dirty)) {
+      if ([...draftCache.current.values(), ...layoutDraftCache.current.values(), ...sourceDraftCache.current.values(), ...halftimeDraftCache.current.values()].some(value => value.dirty)) {
         event.preventDefault(); event.returnValue = '';
       }
     };
@@ -54,7 +56,7 @@ export default function App() {
   const activeJob = useActiveJob(api, connected);
   const props = { api, connected, query: route.query, onQueryChange: route.changeQuery, onNavigate: route.navigate };
   const depthDetail = route.path === paths.depthChartDetail;
-  const pageTitles = { [paths.historicalCards]: 'Oyuncu kartları / Tarihsel veri setleri', [paths.annualCards]: 'Oyuncu kartları / Sabit sezon kartları', [paths.dailyCards]: 'Oyuncu kartları / Günlük üretim', [paths.scrapeBoxScores]: 'Scrape / Box-score', [paths.scrapeDepthCharts]: 'Scrape / Depth chart', [paths.reviews]: 'Scrape / Review', [paths.teams]: 'Teams', [paths.teamDetail]: 'Teams / Takım detayı', [paths.gameDetail]: 'Maç detayı', [paths.players]: 'Players', [paths.playerDetail]: 'Players / Oyuncu profili', [paths.boxScores]: 'Box-Scores', [paths.depthCharts]: 'Depth chart arşivi', [paths.depthChartDetail]: 'Depth chart arşivi / Takım detayı' };
+  const pageTitles = { [paths.historicalCards]: 'Oyuncu kartları / Tarihsel veri setleri', [paths.annualCards]: 'Oyuncu kartları / Sabit sezon kartları', [paths.dailyCards]: 'Oyuncu kartları / Günlük üretim', [paths.scrapeBoxScores]: 'Scrape / Box-score', [paths.scrapeDepthCharts]: 'Scrape / Depth chart', [paths.reviews]: 'Scrape / Review', [paths.teams]: 'Teams', [paths.teamDetail]: 'Teams / Takım detayı', [paths.gameDetail]: 'Maç detayı', [paths.players]: 'Players', [paths.playerDetail]: 'Players / Oyuncu profili', [paths.boxScores]: 'Box-Scores', [paths.depthCharts]: 'Depth chart arşivi', [paths.depthChartDetail]: 'Depth chart arşivi / Takım detayı', [paths.halftimeOdds]: 'Devre Arası Oranları' };
   const showActiveRun = () => route.navigate(activeJob.run.jobType === 'depth_charts' ? paths.scrapeDepthCharts : paths.scrapeBoxScores, { runId: activeJob.run.runId });
   return <div className={`app-shell ${collapsed ? 'sidebar-is-collapsed' : ''}`}><Sidebar route={route} collapsed={collapsed} onCollapse={toggleSidebar} /><main className="app app-content" id="main-content">
     <header className="app-header">
@@ -81,6 +83,9 @@ export default function App() {
     {route.path === paths.scrapeDepthCharts && <DepthChartScrapePage {...props} activeJob={activeJob} />}
     {route.path === paths.reviews && <ReviewPage {...props} draftCache={draftCache.current} sourceDraftCache={sourceDraftCache.current} onChanged={() => {}} />}
     {route.path === paths.boxScores && <BoxScoreListPage {...props} />}
+    {route.path === paths.halftimeOdds && <Suspense fallback={<p className="empty" role="status">Devre arası ekranı yükleniyor…</p>}>
+      <HalftimeOddsPage {...props} draftCache={halftimeDraftCache.current} />
+    </Suspense>}
     {route.path === paths.depthCharts && <DepthChartListPage {...props} />}
     {depthDetail && <DepthChartDetailPage {...props} draftCache={layoutDraftCache.current} />}
     </PlayerNavigationContext>

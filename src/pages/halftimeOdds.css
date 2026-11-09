@@ -1,0 +1,241 @@
+.halftime-night {
+  max-width: 14rem;
+  margin-bottom: 1rem;
+}
+
+.halftime-register,
+.halftime-history {
+  border-top: 1px solid #edf0f4;
+  margin-top: 1rem;
+  padding-top: .5rem;
+}
+
+.halftime-register .form-grid {
+  margin-top: 0;
+}
+
+.halftime-register h3 {
+  margin: .5rem 0 1rem;
+}
+
+.halftime-actions {
+  display: flex;
+  gap: .375rem;
+}
+
+.halftime-game-actions {
+  justify-content: flex-end;
+}
+
+.halftime-observation-actions {
+  margin-top: .75rem;
+}
+
+.halftime-entry-meta {
+  display: flex;
+  align-items: end;
+  gap: .75rem;
+}
+
+.halftime-entry-meta .field {
+  max-width: 22rem;
+}
+
+.halftime-entry-meta button {
+  height: 42px;
+}
+
+.halftime-market legend {
+  margin-bottom: .5rem;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.halftime-market + .halftime-market {
+  margin-top: 1.5rem;
+}
+
+.halftime-fields th,
+.halftime-fields td {
+  padding: 6px;
+  text-align: left;
+}
+
+.halftime-fields td:last-child {
+  text-align: right;
+  width: 1%;
+}
+
+.halftime-number {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.75rem;
+  width: 7rem;
+}
+
+.halftime-fields .halftime-number input {
+  min-width: 0;
+  padding-right: .5rem;
+  text-align: right;
+  border-radius: 6px 0 0 6px;
+}
+
+.halftime-number-buttons {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+}
+
+.halftime-number-buttons button {
+  padding: 0;
+  border: 1px solid #d8e0eb;
+  border-left: 0;
+  background: #f5f7fa;
+  color: #344054;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.halftime-number-buttons button:first-child {
+  border-radius: 0 6px 0 0;
+}
+
+.halftime-number-buttons button:last-child {
+  border-top: 0;
+  border-radius: 0 0 6px 0;
+}
+
+.halftime-number-buttons button:hover:enabled {
+  background: #e9eef5;
+}
+
+.halftime-number-buttons button:disabled {
+  color: #98a2b3;
+}
+
+.halftime-fields select {
+  min-width: 7rem;
+}
+
+.halftime-add-row,
+.halftime-saved {
+  margin-top: .6rem;
+}
+
+.halftime-saved {
+  color: #1c754b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.halftime-history h3 {
+  margin: 0;
+}
+
+.halftime-observation {
+  border-bottom: 1px solid #edf0f4;
+}
+
+.halftime-observation[open] {
+  padding-bottom: .75rem;
+}
+
+.halftime-observation th {
+  text-align: right;
+}
+
+.halftime-observation th:first-child {
+  text-align: left;
+}
+
+.halftime-last-check {
+  display: block;
+  margin-top: .25rem;
+  font-size: 11px;
+}
+
+.halftime-nba-panel,
+.halftime-bilyoner-panel {
+  border: 1px solid #e5e9ef;
+  border-radius: 7px;
+  padding: 0 .75rem;
+  margin-bottom: 1rem;
+}
+
+.halftime-nba-panel > summary .badge,
+.halftime-bilyoner-panel > summary .badge {
+  margin-left: .375rem;
+}
+
+.halftime-nba-content,
+.halftime-bilyoner-content {
+  border-top: 1px solid #edf0f4;
+  padding: .75rem 0;
+}
+
+.halftime-nba-content .section-heading h4,
+.halftime-bilyoner-content .section-heading h4 {
+  margin: 0;
+}
+
+.halftime-bilyoner-control {
+  border: 1px solid #e5e9ef;
+  border-radius: 7px;
+  margin-bottom: 1rem;
+  padding: .75rem;
+}
+
+.halftime-bilyoner-control .section-heading h3 {
+  margin: 0;
+}
+
+.halftime-bilyoner-job {
+  margin-top: .25rem;
+}
+
+.halftime-bilyoner-job small {
+  display: block;
+  color: #687589;
+  margin-top: .25rem;
+}
+
+.halftime-bilyoner-job .halftime-bilyoner-error {
+  color: #a11c2b;
+  min-width: 9rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.halftime-nba-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  margin: 0 0 .75rem;
+}
+
+.halftime-nba-meta dt {
+  color: #687589;
+  font-size: 12px;
+}
+
+.halftime-nba-meta dd {
+  margin: 0;
+}
+
+.halftime-box-score,
+.halftime-nba-team + .halftime-nba-team {
+  margin-top: .75rem;
+}
+
+.halftime-nba-team > p {
+  margin-bottom: .25rem;
+}
+
+.halftime-diagnostics th,
+.halftime-diagnostics td {
+  text-align: left;
+}
+
+.halftime-diagnostics td:last-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 12rem;
+}

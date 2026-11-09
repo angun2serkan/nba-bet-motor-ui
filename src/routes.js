@@ -7,10 +7,12 @@ export const paths = {
   dailyCards: '/player-cards/daily',
   annualCards: '/player-cards/annual',
   historicalCards: '/player-cards/historical',
+  halftimeOdds: '/halftime',
 };
 const common = { seasonEndYear: '', team: '', page: 1, pageSize: 25 };
 const definitions = {
   [paths.teams]: {},
+  [paths.halftimeOdds]: { night: '', nbaGameId: null },
   [paths.players]: { seasonEndYear: '', search: '', teamSeasonId: null, page: 1, pageSize: 25 },
   [paths.dailyCards]: { seasonEndYear: '', fromDate: '', toDate: '', asOfDateExclusive: '', annualPublicationId: null, jobId: null, publicationId: null, stateId: null, page: 1, pageSize: 25 },
   [paths.annualCards]: { seasonEndYear: '', jobId: null, publicationId: null, cardId: null, page: 1, pageSize: 25 },
@@ -49,11 +51,12 @@ export function normalizeQuery(path, values = {}, depth = 0) {
     if (key === 'seasonEndYear') return [key, positive(value, '', path === paths.historicalCards ? 9998 : 9999) >= 1947 ? String(Number(value)) : ''];
     if (key === 'scopeNo') return [key, Number(value) === 0 ? 0 : positive(value, 0, 99)];
     if (key === 'expectedManifestHash') return [key, /^[a-f0-9]{64}$/.test(value) ? value : ''];
+    if (key === 'nbaGameId') return [key, typeof value === 'string' && /^\d{10}$/.test(value) ? value : null];
     if (key.endsWith('Id')) return [key, positive(value, null)];
     if (key === 'returnTo') return [key, depth < 3 ? normalizeReturnTo(value, depth + 1) : ''];
     if (key === 'search') return [key, String(value).trim().slice(0, 100)];
     if (key === 'team') return [key, String(value).trim().slice(0, 100)];
-    if (key.endsWith('Date') || key === 'asOfDateExclusive') {
+    if (key.endsWith('Date') || key === 'asOfDateExclusive' || key === 'night') {
       const parsed = new Date(`${value}T12:00:00Z`);
       return [key, /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : ''];
     }

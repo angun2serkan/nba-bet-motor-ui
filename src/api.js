@@ -8,6 +8,9 @@ export class ApiError extends Error {
 
 export function createApi(baseUrl = '') {
   const base = baseUrl.replace(/\/+$/, '');
+  const halftimeGamePath = nbaGameId => `/api/halftime/games/${encodeURIComponent(nbaGameId)}`;
+  const halftimeObservationPath = (nbaGameId, submissionId, expectedRecordedAtUtc) =>
+    `${halftimeGamePath(nbaGameId)}/odds/${encodeURIComponent(submissionId)}?${new URLSearchParams({ expectedRecordedAtUtc })}`;
   async function request(path, { signal, body, timeoutMs, ...options } = {}) {
     if (timeoutMs) signal = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
     let response;
@@ -32,13 +35,28 @@ export function createApi(baseUrl = '') {
         503: 'Backend veya veritabanı henüz hazır değil. Biraz sonra tekrar deneyin.',
       };
       const validation = Object.values(data?.errors || {}).flat().join(' ');
-      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import', 'Invalid ESPN depth identities', 'ESPN depth identities changed'].includes(data?.title) || path.startsWith('/api/player-cards/') ? data?.detail : '';
+      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import', 'Invalid ESPN depth identities', 'ESPN depth identities changed'].includes(data?.title) || path.startsWith('/api/player-cards/') || path.startsWith('/api/halftime/') ? data?.detail : '';
       throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status, data);
     }
     if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
     return data;
   }
   return {
+    halftimeGames: (night, signal) => request(`/api/halftime/games?${new URLSearchParams({ night })}`, { signal }),
+    nbaHalftimeObservation: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/nba-observation`, { signal }),
+    bilyonerHalftimeObservations: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/bilyoner-observations`, { signal }),
+    bilyonerHalftimeControl: (night, signal) => request(`/api/halftime/bilyoner/control${night ? `?${new URLSearchParams({ night })}` : ''}`, { signal }),
+    updateBilyonerHalftimeControl: enabled => request('/api/halftime/bilyoner/control', { method: 'PUT', body: { enabled } }),
+    registerHalftimeGame: (nbaGameId, body) => request(halftimeGamePath(nbaGameId), { method: 'PUT', body }),
+    updateHalftimeGame: (nbaGameId, body) => request(halftimeGamePath(nbaGameId), { method: 'PATCH', body }),
+    deleteHalftimeGame: (nbaGameId, expectedOddsObservationCount) => request(
+      `${halftimeGamePath(nbaGameId)}?${new URLSearchParams({ expectedOddsObservationCount })}`, { method: 'DELETE' }),
+    halftimeOdds: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/odds`, { signal }),
+    saveHalftimeOdds: (nbaGameId, body) => request(`${halftimeGamePath(nbaGameId)}/odds`, { method: 'POST', body }),
+    updateHalftimeOdds: (nbaGameId, submissionId, expectedRecordedAtUtc, body) => request(
+      halftimeObservationPath(nbaGameId, submissionId, expectedRecordedAtUtc), { method: 'PUT', body }),
+    deleteHalftimeOdds: (nbaGameId, submissionId, expectedRecordedAtUtc) => request(
+      halftimeObservationPath(nbaGameId, submissionId, expectedRecordedAtUtc), { method: 'DELETE' }),
     historicalCardOptions: (filters = {}, signal) => {
       const params = new URLSearchParams(['seasonEndYear', 'page', 'pageSize']
         .filter(key => filters[key] !== '' && filters[key] != null).map(key => [key, filters[key]]));
