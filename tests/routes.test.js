@@ -68,7 +68,8 @@ test('queries belong to each page and default values leave compact links', () =>
 });
 test('minutes preflight bookmarks keep the pilot view and GET never sends route filters', async () => {
   const route = parseRoute('#/models/second-half-minutes?preflightScope=opening-week&page=2&pageSize=50&fromDate=2023-10-24');
-  assert.deepEqual(route, { path: paths.secondHalfMinutes, query: { preflightScope: 'opening-week', page: 2, pageSize: 50 } });
+  assert.deepEqual(route, { path: paths.secondHalfMinutes, query: { preflightScope: 'opening-week', page: 2, pageSize: 50,
+    runId: null, runGameId: null, runGamePage: 1, runGamePageSize: 25, referenceReportVersion: null } });
   assert.equal(parseRoute('#/models/second-half-minutes?preflightScope=unknown').query.preflightScope, 'all');
   const original = globalThis.fetch;
   const controller = new AbortController();
@@ -82,6 +83,28 @@ test('minutes preflight bookmarks keep the pilot view and GET never sends route 
     const report = await createApi('http://localhost:5080').secondHalfMinutesPreflight(controller.signal);
     assert.deepEqual(report, { seasonEndYear: 2024, games: [] });
   } finally { globalThis.fetch = original; }
+});
+test('model run bookmarks preserve UUID, game and result pagination independently of preflight', () => {
+  const runId = 'ce009e9e-b301-4a1f-bf2a-5a86e6cf7415';
+  const route = parseRoute(`#${paths.secondHalfMinutes}?runId=${runId.toUpperCase()}&runGameId=1231&runGamePage=3&runGamePageSize=50&page=2`);
+  assert.equal(route.query.runId, runId);
+  assert.equal(route.query.runGameId, 1231);
+  assert.equal(route.query.runGamePage, 3);
+  assert.equal(route.query.runGamePageSize, 50);
+  assert.equal(route.query.page, 2);
+  assert.deepEqual(parseRoute(routeHref(route.path, route.query)), route);
+  assert.equal(parseRoute(`#${paths.secondHalfMinutes}?runId=42`).query.runId, null);
+  assert.equal(parseRoute(`#${paths.scrapeBoxScores}?runId=42`).query.runId, 42);
+});
+test('reference report links preserve an exact version and selected run without accepting season or dates', () => {
+  const runId = 'ce009e9e-b301-4a1f-bf2a-5a86e6cf7415';
+  const route = parseRoute(`#${paths.secondHalfMinutes}?runId=${runId}&referenceReportVersion=reference-v1&seasonEndYear=2026&fromDate=2025-10-01`);
+  assert.equal(route.query.referenceReportVersion, 'reference-v1');
+  assert.equal(route.query.runId, runId);
+  assert(!Object.hasOwn(route.query, 'seasonEndYear'));
+  assert(!Object.hasOwn(route.query, 'fromDate'));
+  assert.deepEqual(parseRoute(routeHref(route.path, route.query)), route);
+  assert.equal(parseRoute(`#${paths.secondHalfMinutes}?referenceReportVersion=../other`).query.referenceReportVersion, null);
 });
 test('new list and resource-specific options endpoints carry pagination and filters', async () => {
   const original = globalThis.fetch; const calls = [];

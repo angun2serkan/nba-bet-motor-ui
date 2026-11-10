@@ -11,6 +11,10 @@ export function createApi(baseUrl = '') {
   const halftimeGamePath = nbaGameId => `/api/halftime/games/${encodeURIComponent(nbaGameId)}`;
   const halftimeObservationPath = (nbaGameId, submissionId, expectedRecordedAtUtc) =>
     `${halftimeGamePath(nbaGameId)}/odds/${encodeURIComponent(submissionId)}?${new URLSearchParams({ expectedRecordedAtUtc })}`;
+  const secondHalfMinutesRunsPath = '/api/models/second-half-minutes/runs';
+  const secondHalfMinutesRunPath = runId => `${secondHalfMinutesRunsPath}/${encodeURIComponent(runId)}`;
+  const secondHalfMinutesRunGamePath = (runId, gameId) => `${secondHalfMinutesRunPath(runId)}/games/${encodeURIComponent(gameId)}`;
+  const pageQuery = filters => new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 });
   async function request(path, { signal, body, timeoutMs, ...options } = {}) {
     if (timeoutMs) signal = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
     let response;
@@ -50,6 +54,22 @@ export function createApi(baseUrl = '') {
     },
     secondHalfMinutesHalftimeInput: (gameId, expectedManifestHash, signal) => request(
       `/api/models/second-half-minutes/games/${encodeURIComponent(gameId)}/halftime-input?${new URLSearchParams({ expectedManifestHash })}`, { signal }),
+    secondHalfMinutesActuals: (gameId, expectedManifestHash, signal) => request(
+      `/api/models/second-half-minutes/games/${encodeURIComponent(gameId)}/actuals?${new URLSearchParams({ expectedManifestHash })}`, { signal }),
+    secondHalfMinutesRuns: (filters = {}, signal) => request(`${secondHalfMinutesRunsPath}?${pageQuery(filters)}`, { signal }),
+    startSecondHalfMinutesRun: (body, signal) => request(secondHalfMinutesRunsPath, { method: 'POST', body, signal }),
+    secondHalfMinutesRun: (runId, signal) => request(secondHalfMinutesRunPath(runId), { signal }),
+    secondHalfMinutesRunGames: (runId, filters = {}, signal) => request(`${secondHalfMinutesRunPath(runId)}/games?${pageQuery(filters)}`, { signal }),
+    secondHalfMinutesRunGame: (runId, gameId, filters = {}, signal) => {
+      const params = filters.scoreRevision == null ? '' : `?${new URLSearchParams({ scoreRevision: filters.scoreRevision })}`;
+      return request(`${secondHalfMinutesRunGamePath(runId, gameId)}${params}`, { signal });
+    },
+    cancelSecondHalfMinutesRun: (runId, signal) => request(`${secondHalfMinutesRunPath(runId)}/cancel`, { method: 'POST', signal }),
+    retrySecondHalfMinutesRun: (runId, signal) => request(`${secondHalfMinutesRunPath(runId)}/retry`, { method: 'POST', signal }),
+    rescoreSecondHalfMinutesRunGame: (runId, gameId, signal) => request(`${secondHalfMinutesRunGamePath(runId, gameId)}/rescore`, { method: 'POST', signal }),
+    secondHalfMinutesReferenceReport: (version, signal) => request(
+      `/api/models/second-half-minutes/reference-report${version ? `?${new URLSearchParams({ version })}` : ''}`, { signal }),
+    secondHalfMinutesRunReferenceReport: (runId, signal) => request(`${secondHalfMinutesRunPath(runId)}/reference-report`, { signal }),
     halftimeGames: (night, signal) => request(`/api/halftime/games?${new URLSearchParams({ night })}`, { signal }),
     nbaHalftimeObservation: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/nba-observation`, { signal }),
     bilyonerHalftimeObservations: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/bilyoner-observations`, { signal }),

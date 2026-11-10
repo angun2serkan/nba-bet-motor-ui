@@ -1,7 +1,10 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Pagination from '../components/Pagination.jsx';
+import SecondHalfActuals from '../components/SecondHalfActuals.jsx';
 import SecondHalfGameCards from '../components/SecondHalfGameCards.jsx';
 import SecondHalfHalftimeInput from '../components/SecondHalfHalftimeInput.jsx';
+import SecondHalfReferenceReport from '../components/SecondHalfReferenceReport.jsx';
+import SecondHalfRunPanel from '../components/SecondHalfRunPanel.jsx';
 import { date, integer, season } from '../format.js';
 import './secondHalfMinutes.css';
 
@@ -83,7 +86,7 @@ function PeriodTable({ periods }) {
   </table></div>;
 }
 
-function GamePreflightDetails({ api, connected, game, report }) {
+function GamePreflightDetails({ api, connected, game, report, onChooseGame }) {
   return <div id={`preflight-game-${game.gameId}`}>
     <p className="muted small">Maç #{game.gameId}{game.brefGameId && ` · ${game.brefGameId}`}
       {game.overtimeCount > 0 && ` · ${game.overtimeCount} uzatma`}</p>
@@ -96,6 +99,7 @@ function GamePreflightDetails({ api, connected, game, report }) {
       <div><dt>Maç öncesi depth chart</dt><dd>{evidence(game.pregameDepthEvidence)}</dd>
         <dd className="muted small">Sezon özeti {game.depthSeasonSummaryTeams}/2 takım · Maç öncesi snapshot {game.depthPregameSnapshotTeams}/2 takım</dd></div>
     </dl>
+    <button className="secondary-button" type="button" onClick={() => onChooseGame(game)}>Bu maç için koşu hazırla</button>
     {game.reasonCodes.length > 0 && <details>
       <summary>Neden kodları · {game.reasonCodes.length}</summary>
       <ul className="minutes-preflight-reasons">{game.reasonCodes.map(reason => <li key={reason}>{reasonLabels[reason] ?? reason} <code>{reason}</code></li>)}</ul>
@@ -103,6 +107,7 @@ function GamePreflightDetails({ api, connected, game, report }) {
     <PeriodTable periods={game.periods} />
     <SecondHalfHalftimeInput api={api} connected={connected} game={game} report={report} />
     <SecondHalfGameCards api={api} connected={connected} game={game} report={report} />
+    <SecondHalfActuals api={api} connected={connected} game={game} report={report} />
   </div>;
 }
 
@@ -111,6 +116,10 @@ export default function SecondHalfMinutesPage({ api, connected, query, onQueryCh
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
   const [selectedGameId, setSelectedGameId] = useState(null);
+  const [runGame, setRunGame] = useState(null);
+  const runHeading = useRef(null);
+  const referenceHeading = useRef(null);
+  const preflightHeading = useRef(null);
 
   useEffect(() => {
     if (!connected) return;
@@ -141,9 +150,19 @@ export default function SecondHalfMinutesPage({ api, connected, query, onQueryCh
     setRevision(value => value + 1);
   };
 
-  return <section className="panel minutes-preflight" aria-labelledby="minutes-preflight-title" aria-busy={loading}>
+  const prepareGame = game => {
+    setRunGame(current => ({ game, revision: (current?.revision ?? 0) + 1 }));
+    runHeading.current?.focus();
+  };
+
+  return <>
+    <SecondHalfRunPanel api={api} connected={connected} query={query} onQueryChange={onQueryChange}
+      report={report} gameSelection={runGame} headingRef={runHeading} onPreflight={() => preflightHeading.current?.focus()}
+      onReferenceReport={() => referenceHeading.current?.focus()} />
+    <SecondHalfReferenceReport api={api} connected={connected} query={query} headingRef={referenceHeading} />
+    <section className="panel minutes-preflight" aria-labelledby="minutes-preflight-title" aria-busy={loading}>
     <div className="section-heading"><div>
-      <h2 id="minutes-preflight-title">İkinci yarı süreleri · Veri ön kontrolü</h2>
+      <h2 id="minutes-preflight-title" ref={preflightHeading} tabIndex={-1}>İkinci yarı süreleri · Veri ön kontrolü</h2>
       <p className="muted small">2023–24 normal sezon pilotunda çeyrek kayıtlarını ve maç anına ait kaynak kanıtını inceleyin.</p>
     </div><button className="text-button" type="button" onClick={refresh} disabled={!connected || loading}>Ön kontrolü yenile</button></div>
     {loading && <p className="empty" role="status">Ön kontrol yükleniyor…</p>}
@@ -184,12 +203,13 @@ export default function SecondHalfMinutesPage({ api, connected, query, onQueryCh
             <td><button className="small-button" type="button" aria-expanded={expanded} aria-controls={expanded ? `preflight-game-${game.gameId}` : undefined}
               aria-label={`${game.awayTeam || 'Deplasman'} – ${game.homeTeam || 'Ev sahibi'} maç ayrıntıları`}
               onClick={() => setSelectedGameId(expanded ? null : game.gameId)}>{expanded ? 'Kapat' : 'Göster'}</button></td>
-          </tr>{expanded && <tr><td colSpan={6}><GamePreflightDetails api={api} connected={connected} game={game} report={report} /></td></tr>}</Fragment>;
+          </tr>{expanded && <tr><td colSpan={6}><GamePreflightDetails api={api} connected={connected} game={game} report={report} onChooseGame={prepareGame} /></td></tr>}</Fragment>;
         })}</tbody>
       </table></div>}
       {!visibleGames.length && <p className="empty">Seçili kapsamda maç kaydı yok.</p>}
       <Pagination data={{ total: games.length, page, pageSize }} loading={loading}
         onPage={next => changeSelection({ page: next })} onPageSize={size => changeSelection({ pageSize: size, page: 1 })} />
     </>}
-  </section>;
+    </section>
+  </>;
 }
