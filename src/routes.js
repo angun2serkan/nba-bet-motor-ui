@@ -8,14 +8,17 @@ export const paths = {
   annualCards: '/player-cards/annual',
   historicalCards: '/player-cards/historical',
   halftimeOdds: '/halftime',
-  secondHalfMinutes: '/models/second-half-minutes',
+  h2MinutesModel: '/models/h2-minutes',
+  h2ModelMethods: '/models/h2-minutes/methods',
+  reports: '/reports',
 };
 const common = { seasonEndYear: '', team: '', page: 1, pageSize: 25 };
 const definitions = {
   [paths.teams]: {},
   [paths.halftimeOdds]: { night: '', nbaGameId: null },
-  [paths.secondHalfMinutes]: { preflightScope: 'all', page: 1, pageSize: 25, runId: null, runGameId: null, runGamePage: 1, runGamePageSize: 25,
-    referenceReportVersion: null },
+  [paths.h2MinutesModel]: { page: 1, pageSize: 25, testDefinitionId: null },
+  [paths.h2ModelMethods]: {},
+  [paths.reports]: { page: 1, pageSize: 25, reportId: null },
   [paths.players]: { seasonEndYear: '', search: '', teamSeasonId: null, page: 1, pageSize: 25 },
   [paths.dailyCards]: { seasonEndYear: '', fromDate: '', toDate: '', asOfDateExclusive: '', annualPublicationId: null, jobId: null, publicationId: null, stateId: null, page: 1, pageSize: 25 },
   [paths.annualCards]: { seasonEndYear: '', jobId: null, publicationId: null, cardId: null, page: 1, pageSize: 25 },
@@ -36,8 +39,7 @@ const definitions = {
 };
 const statuses = { status: ['pending', 'draft', 'approved'], dataStatus: ['available', 'partial', 'missing'], reviewStatus: ['none', 'pending', 'draft', 'approved'], state: ['saved', 'missing', 'failed'], provider: ['basketball_reference', 'nba'], tab: ['source-imports'], importStatus: ['pending_identity', 'conflict', 'published', 'matched'],
   jobStatus: ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'failed', 'partial', 'interrupted', 'cancelled'],
-  datasetStatus: ['building', 'published', 'failed', 'deleting'], cardHalf: ['H1', 'H2'], cardMode: ['total', 'perGame', 'weightedPerGame'],
-  preflightScope: ['all', 'opening-week', 'opening-game'] };
+  datasetStatus: ['building', 'published', 'failed', 'deleting'], cardHalf: ['H1', 'H2'], cardMode: ['total', 'perGame', 'weightedPerGame'] };
 function positive(value, fallback, max = Number.MAX_SAFE_INTEGER) {
   const parsed = Number(value);
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= max ? parsed : fallback;
@@ -47,18 +49,17 @@ export function normalizeQuery(path, values = {}, depth = 0) {
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
     const value = values[key];
     if (value == null || value === '') return [key, fallback];
-    if (['page', 'importPage', 'referencePage', 'jobPage', 'datasetPage', 'dayPage', 'playerPage', 'runGamePage'].includes(key)) return [key, positive(value, 1, 100000)];
-    if (['pageSize', 'importPageSize', 'jobPageSize', 'datasetPageSize', 'dayPageSize', 'playerPageSize', 'runGamePageSize'].includes(key)) {
+    if (['page', 'importPage', 'referencePage', 'jobPage', 'datasetPage', 'dayPage', 'playerPage'].includes(key)) return [key, positive(value, 1, 100000)];
+    if (['pageSize', 'importPageSize', 'jobPageSize', 'datasetPageSize', 'dayPageSize', 'playerPageSize'].includes(key)) {
       const sizes = path === paths.playerDetail ? [10, 25, 50] : [paths.teamDetail, paths.gameDetail].includes(path) ? [5, 10, 25] : [25, 50, 100];
       return [key, sizes.includes(Number(value)) ? Number(value) : fallback];
     }
     if (key === 'seasonEndYear') return [key, positive(value, '', path === paths.historicalCards ? 9998 : 9999) >= 1947 ? String(Number(value)) : ''];
     if (key === 'scopeNo') return [key, Number(value) === 0 ? 0 : positive(value, 0, 99)];
     if (key === 'expectedManifestHash') return [key, /^[a-f0-9]{64}$/.test(value) ? value : ''];
-    if (key === 'referenceReportVersion') return [key, /^reference-v[1-9]\d{0,5}$/.test(value) ? value : null];
     if (key === 'nbaGameId') return [key, typeof value === 'string' && /^\d{10}$/.test(value) ? value : null];
-    if (path === paths.secondHalfMinutes && key === 'runId') return [key, typeof value === 'string'
-      && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value) ? value.toLowerCase() : null];
+    if (path === paths.h2MinutesModel && key === 'testDefinitionId' || path === paths.reports && key === 'reportId')
+      return [key, typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value) ? value.toLowerCase() : null];
     if (key.endsWith('Id')) return [key, positive(value, null)];
     if (key === 'returnTo') return [key, depth < 3 ? normalizeReturnTo(value, depth + 1) : ''];
     if (key === 'search') return [key, String(value).trim().slice(0, 100)];

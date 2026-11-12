@@ -11,10 +11,6 @@ export function createApi(baseUrl = '') {
   const halftimeGamePath = nbaGameId => `/api/halftime/games/${encodeURIComponent(nbaGameId)}`;
   const halftimeObservationPath = (nbaGameId, submissionId, expectedRecordedAtUtc) =>
     `${halftimeGamePath(nbaGameId)}/odds/${encodeURIComponent(submissionId)}?${new URLSearchParams({ expectedRecordedAtUtc })}`;
-  const secondHalfMinutesRunsPath = '/api/models/second-half-minutes/runs';
-  const secondHalfMinutesRunPath = runId => `${secondHalfMinutesRunsPath}/${encodeURIComponent(runId)}`;
-  const secondHalfMinutesRunGamePath = (runId, gameId) => `${secondHalfMinutesRunPath(runId)}/games/${encodeURIComponent(gameId)}`;
-  const pageQuery = filters => new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 });
   async function request(path, { signal, body, timeoutMs, ...options } = {}) {
     if (timeoutMs) signal = signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs);
     let response;
@@ -39,37 +35,21 @@ export function createApi(baseUrl = '') {
         503: 'Backend veya veritabanı henüz hazır değil. Biraz sonra tekrar deneyin.',
       };
       const validation = Object.values(data?.errors || {}).flat().join(' ');
-      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import', 'Invalid ESPN depth identities', 'ESPN depth identities changed'].includes(data?.title) || path.startsWith('/api/player-cards/') || path.startsWith('/api/halftime/') || path.startsWith('/api/models/') ? data?.detail : '';
+      const reviewError = ['Review changed', 'Invalid correction', 'Depth chart layout changed', 'Invalid depth chart layout', 'Source import changed', 'Invalid source import', 'Invalid ESPN depth identities', 'ESPN depth identities changed'].includes(data?.title) || path.startsWith('/api/player-cards/') || path.startsWith('/api/halftime/') || path.startsWith('/api/models/h2-minutes/') || path.startsWith('/api/reports') ? data?.detail : '';
       throw new ApiError(validation || reviewError || messages[response.status] || data?.detail || 'İşlem tamamlanamadı.', response.status, data);
     }
     if (!data && text) throw new ApiError('Backend’den beklenmeyen bir yanıt geldi.');
     return data;
   }
   return {
-    secondHalfMinutesPreflight: signal => request('/api/models/second-half-minutes/preflight', { signal }),
-    secondHalfMinutesGameCards: (gameId, playerIds, expectedManifestHash, signal) => {
-      const params = new URLSearchParams({ expectedManifestHash });
-      for (const playerId of playerIds) params.append('playerIds', playerId);
-      return request(`/api/models/second-half-minutes/games/${encodeURIComponent(gameId)}/cards?${params}`, { signal });
-    },
-    secondHalfMinutesHalftimeInput: (gameId, expectedManifestHash, signal) => request(
-      `/api/models/second-half-minutes/games/${encodeURIComponent(gameId)}/halftime-input?${new URLSearchParams({ expectedManifestHash })}`, { signal }),
-    secondHalfMinutesActuals: (gameId, expectedManifestHash, signal) => request(
-      `/api/models/second-half-minutes/games/${encodeURIComponent(gameId)}/actuals?${new URLSearchParams({ expectedManifestHash })}`, { signal }),
-    secondHalfMinutesRuns: (filters = {}, signal) => request(`${secondHalfMinutesRunsPath}?${pageQuery(filters)}`, { signal }),
-    startSecondHalfMinutesRun: (body, signal) => request(secondHalfMinutesRunsPath, { method: 'POST', body, signal }),
-    secondHalfMinutesRun: (runId, signal) => request(secondHalfMinutesRunPath(runId), { signal }),
-    secondHalfMinutesRunGames: (runId, filters = {}, signal) => request(`${secondHalfMinutesRunPath(runId)}/games?${pageQuery(filters)}`, { signal }),
-    secondHalfMinutesRunGame: (runId, gameId, filters = {}, signal) => {
-      const params = filters.scoreRevision == null ? '' : `?${new URLSearchParams({ scoreRevision: filters.scoreRevision })}`;
-      return request(`${secondHalfMinutesRunGamePath(runId, gameId)}${params}`, { signal });
-    },
-    cancelSecondHalfMinutesRun: (runId, signal) => request(`${secondHalfMinutesRunPath(runId)}/cancel`, { method: 'POST', signal }),
-    retrySecondHalfMinutesRun: (runId, signal) => request(`${secondHalfMinutesRunPath(runId)}/retry`, { method: 'POST', signal }),
-    rescoreSecondHalfMinutesRunGame: (runId, gameId, signal) => request(`${secondHalfMinutesRunGamePath(runId, gameId)}/rescore`, { method: 'POST', signal }),
-    secondHalfMinutesReferenceReport: (version, signal) => request(
-      `/api/models/second-half-minutes/reference-report${version ? `?${new URLSearchParams({ version })}` : ''}`, { signal }),
-    secondHalfMinutesRunReferenceReport: (runId, signal) => request(`${secondHalfMinutesRunPath(runId)}/reference-report`, { signal }),
+    h2TestOptions: signal => request('/api/models/h2-minutes/options', { signal }),
+    h2TestDefinitions: (filters = {}, signal) => request(`/api/models/h2-minutes/test-definitions?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 })}`, { signal }),
+    h2TestDefinition: (id, signal) => request(`/api/models/h2-minutes/test-definitions/${encodeURIComponent(id)}`, { signal }),
+    createH2TestDefinition: (body, signal) => request('/api/models/h2-minutes/test-definitions', { method: 'POST', body: {
+      idempotencyKey: body.idempotencyKey, title: body.title, purpose: body.purpose, model: body.model, cardWindow: body.cardWindow,
+    }, signal }),
+    modelReports: (filters = {}, signal) => request(`/api/reports?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 })}`, { signal }),
+    modelReport: (id, signal) => request(`/api/reports/${encodeURIComponent(id)}`, { signal }),
     halftimeGames: (night, signal) => request(`/api/halftime/games?${new URLSearchParams({ night })}`, { signal }),
     nbaHalftimeObservation: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/nba-observation`, { signal }),
     bilyonerHalftimeObservations: (nbaGameId, signal) => request(`${halftimeGamePath(nbaGameId)}/bilyoner-observations`, { signal }),

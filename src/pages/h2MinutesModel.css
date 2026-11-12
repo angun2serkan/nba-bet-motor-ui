@@ -1,0 +1,136 @@
+.h2-model-page { padding: 30px; }
+.h2-model-page > h2 { font-size: 24px; letter-spacing: -.5px; }
+.h2-model-intro { max-width: 650px; margin-top: 9px; font-size: 14px; }
+.h2-study-links { display: flex; flex-wrap: wrap; gap: 12px 22px; margin-top: 13px; }
+.h2-study-links a { color: #98421d; font-size: 13px; text-underline-offset: 3px; }
+.h2-checklist-button { display: flex; align-items: center; gap: 22px; width: min(100%, 660px); min-height: 156px; margin: 28px 0 24px; padding: 28px 30px; border: 1px solid #b34619; border-radius: 12px; background: #bf5020; color: white; text-align: left; box-shadow: 0 5px 16px #87350c14; }
+.h2-checklist-button:hover { background: #a54118; }
+.h2-checklist-button:active { background: #933b15; }
+.h2-checklist-icon { display: grid; place-items: center; flex: 0 0 60px; width: 60px; height: 60px; border-radius: 12px; background: #ffffff1c; }
+.h2-checklist-icon svg { width: 39px; height: 39px; }
+.h2-checklist-button-copy { display: grid; gap: 5px; }
+.h2-checklist-button-copy strong { font-size: 29px; font-weight: 650; letter-spacing: -.6px; line-height: 1.2; }
+.h2-checklist-button-copy > span { color: #fff1e9; font-size: 14px; }
+.h2-checklist-arrow { margin-left: auto; font-size: 29px; }
+.h2-model-progress { display: grid; gap: 8px; max-width: 660px; }
+.h2-model-progress > p:first-child, .h2-checklist-count { font-size: 13px; font-weight: 650; color: #344357; }
+.h2-model-progress progress, .h2-checklist-summary progress { display: block; width: 100%; height: 7px; border: 0; border-radius: 10px; overflow: hidden; background: #edf0f4; accent-color: #bf5020; }
+.h2-model-progress progress::-webkit-progress-bar, .h2-checklist-summary progress::-webkit-progress-bar { background: #edf0f4; border-radius: 10px; }
+.h2-model-progress progress::-webkit-progress-value, .h2-checklist-summary progress::-webkit-progress-value { background: #bf5020; border-radius: 10px; }
+.h2-model-progress progress::-moz-progress-bar, .h2-checklist-summary progress::-moz-progress-bar { background: #bf5020; border-radius: 10px; }
+.h2-checklist-dialog { width: min(860px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 48px); padding: 0; border: 1px solid #dbe1e8; border-radius: 14px; color: #233044; background: white; box-shadow: 0 22px 90px #14243c38; overflow: hidden; }
+.h2-checklist-dialog::backdrop { background: #15243a8c; }
+.h2-checklist-shell { display: flex; flex-direction: column; max-height: calc(100dvh - 50px); }
+.h2-checklist-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 24px 26px 18px; }
+.h2-checklist-header h2 { font-size: 21px; letter-spacing: -.35px; }
+.h2-checklist-close { display: flex; align-items: center; gap: 10px; flex-shrink: 0; min-height: 40px; }
+.h2-checklist-close span { font-size: 22px; line-height: 1; }
+.h2-checklist-summary { padding: 0 26px 18px; border-bottom: 1px solid #e6eaf0; }
+.h2-checklist-summary > p:first-child { color: #687589; font-size: 13px; margin-bottom: 13px; }
+.h2-checklist-count { margin-bottom: 7px; }
+.h2-checklist-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; list-style: none; margin: 0; padding: 8px 16px; }
+.h2-checklist-list li { border-bottom: 1px solid #edf0f4; border-radius: 7px; }
+.h2-checklist-list li:last-child { border-bottom: 0; }
+.h2-checklist-list label { display: flex; align-items: flex-start; gap: 13px; padding: 16px 10px; cursor: pointer; }
+.h2-checklist-list label:hover { background: #f8fafc; border-radius: 7px; }
+.h2-checklist-list input { flex: 0 0 20px; width: 20px; height: 20px; padding: 0; margin: 1px 0 0; accent-color: #258154; cursor: pointer; }
+.h2-checklist-step-code { flex: 0 0 37px; color: #7c899a; font-size: 12px; font-weight: 650; padding-top: 2px; }
+.h2-checklist-step-copy { min-width: 0; display: grid; gap: 5px; }
+.h2-checklist-step-copy strong { font-size: 14px; font-weight: 600; }
+.h2-checklist-step-copy > span { font-size: 12px; line-height: 1.6; font-weight: 400; color: #6b788b; }
+.h2-checklist-list li.is-complete { background: #f0f8f3; }
+.h2-checklist-list li.is-complete .h2-checklist-step-code, .h2-checklist-list li.is-complete strong { color: #247447; }
+.h2-checklist-footer { padding: 14px 26px; border-top: 1px solid #e6eaf0; background: #fafbfd; font-size: 12px; color: #788497; }
+.h2-r00-section { margin-top: 28px; border: 1px solid #e0e5eb; border-radius: 9px; overflow: hidden; }
+.h2-r00-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 17px 20px; background: #fafbfd; }
+.h2-r00-header h3 { margin: 0; font-size: 16px; font-weight: 650; }
+.h2-r00-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 12px; flex-shrink: 0; min-width: 90px; min-height: 40px; }
+.h2-r00-toggle > span { font-size: 20px; line-height: 1; }
+.h2-r00-content { border-top: 1px solid #e6eaf0; padding: 0 20px; }
+.h2-r00-decisions { margin: 0; }
+.h2-r00-decisions > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; padding: 19px 0; border-bottom: 1px solid #edf0f4; }
+.h2-r00-decisions > div:last-child { border-bottom: 0; }
+.h2-r00-decisions dt { font-size: 13px; font-weight: 650; color: #344357; }
+.h2-r00-decisions dd { margin: 0; font-size: 13px; line-height: 1.7; color: #5d6c80; }
+.h2-r00-formula { width: fit-content; padding: 8px 12px; margin-bottom: 8px; border: 1px solid #f0dccf; border-radius: 6px; background: #fff8f3; color: #93421f; font-weight: 650; font-variant-numeric: tabular-nums; }
+.h2-test-create, .h2-test-history { margin-top: 28px; padding-top: 24px; border-top: 1px solid #e6eaf0; }
+.h2-test-create h3, .h2-test-history h3 { margin: 0; font-size: 17px; }
+.h2-study-stage-note { padding: 12px 14px; border-radius: 7px; background: #f5f7fa; color: #627187; font-size: 13px; margin-bottom: 18px; }
+.h2-test-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px; margin: 0; }
+.h2-test-fields label { display: grid; align-content: start; gap: 7px; }
+.h2-test-title-field, .h2-test-purpose-field { grid-column: 1 / -1; }
+.h2-test-fields textarea { width: 100%; min-height: 100px; resize: vertical; padding: 10px 11px; border: 1px solid #cdd5df; border-radius: 7px; font: inherit; font-size: 13px; color: #233044; background: white; }
+.h2-test-fields input, .h2-test-fields select { font-weight: 400; }
+.h2-test-fields textarea:focus-visible { outline: 3px solid #ffc49c; outline-offset: 2px; }
+.h2-test-fields input[aria-invalid='true'], .h2-test-fields textarea[aria-invalid='true'] { border-color: #b94e44; }
+.h2-field-error { color: #a23836; font-size: 12px; font-weight: 400; }
+.h2-success { border-color: #bce0c9; color: #247447; background: #f0f8f3; }
+.h2-test-table td:first-child { white-space: normal; min-width: 190px; overflow-wrap: anywhere; }
+.h2-study-modal { width: min(920px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 48px); padding: 0; border: 1px solid #dbe1e8; border-radius: 12px; color: #233044; background: white; box-shadow: 0 22px 90px #14243c38; overflow: hidden; }
+.h2-study-modal::backdrop { background: #15243a8c; }
+.h2-study-modal-shell { display: flex; flex-direction: column; max-height: calc(100dvh - 50px); }
+.h2-study-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-shrink: 0; padding: 21px 24px; border-bottom: 1px solid #e6eaf0; }
+.h2-study-modal-header h2 { font-size: 19px; overflow-wrap: anywhere; }
+.h2-study-modal-header > button { display: flex; align-items: center; gap: 10px; flex-shrink: 0; min-height: 40px; }
+.h2-study-modal-header > button span { font-size: 20px; line-height: 1; }
+.h2-study-modal-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 24px; }
+.h2-study-modal-body > h3:first-child { margin-top: 0; }
+.h2-study-purpose { font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.h2-study-definition { margin: 0; }
+.h2-study-definition > div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; padding: 15px 0; border-bottom: 1px solid #edf0f4; }
+.h2-study-definition > div:last-child { border-bottom: 0; }
+.h2-study-definition dt { font-size: 13px; font-weight: 650; color: #344357; }
+.h2-study-definition dd { margin: 0; font-size: 13px; line-height: 1.7; color: #5d6c80; overflow-wrap: anywhere; }
+.h2-reports-page .section-heading { align-items: flex-start; }
+.h2-reports-page .section-heading h2 { font-size: 24px; }
+.h2-reports-page .section-heading button { flex-shrink: 0; }
+.h2-reports-list { list-style: none; margin: 20px 0 0; padding: 0; border: 1px solid #e0e5eb; border-radius: 8px; overflow: hidden; }
+.h2-reports-list li { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 17px 19px; border-bottom: 1px solid #edf0f4; }
+.h2-reports-list li:last-child { border-bottom: 0; }
+.h2-reports-list li > span { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.h2-reports-list button { flex-shrink: 0; }
+.h2-report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #e5e9ef; border-radius: 8px; overflow: hidden; margin: 0; }
+.h2-report-metrics > div { padding: 13px 15px; border-bottom: 1px solid #edf0f4; background: #fafbfd; }
+.h2-report-metrics dt { font-size: 12px; color: #687589; }
+.h2-report-metrics dd { margin: 4px 0 0; color: #344357; font-size: 21px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.h2-report-notes { padding-left: 20px; font-size: 13px; color: #5d6c80; }
+.h2-report-notes li { margin: 7px 0; overflow-wrap: anywhere; }
+.h2-report-protocol { margin-top: 23px; border-top: 1px solid #e6eaf0; padding-top: 6px; }
+@media (max-width: 550px) {
+  .h2-model-page { padding: 22px 17px; }
+  .h2-checklist-button { gap: 15px; min-height: 140px; padding: 22px 18px; }
+  .h2-checklist-icon { flex-basis: 46px; width: 46px; height: 50px; }
+  .h2-checklist-icon svg { width: 33px; height: 33px; }
+  .h2-checklist-button-copy strong { font-size: 25px; }
+  .h2-checklist-button-copy > span { font-size: 12px; }
+  .h2-checklist-arrow { font-size: 24px; }
+  .h2-checklist-dialog { width: calc(100% - 20px); max-height: calc(100dvh - 24px); border-radius: 10px; }
+  .h2-checklist-shell { max-height: calc(100dvh - 26px); }
+  .h2-checklist-header { padding: 19px 17px 15px; gap: 10px; }
+  .h2-checklist-header h2 { font-size: 18px; }
+  .h2-checklist-close { padding: 8px 10px; }
+  .h2-checklist-summary { padding: 0 17px 16px; }
+  .h2-checklist-list { padding: 5px 8px; }
+  .h2-checklist-list label { gap: 9px; padding: 15px 7px; }
+  .h2-checklist-step-code { flex-basis: 30px; }
+  .h2-checklist-step-copy strong { font-size: 13px; }
+  .h2-checklist-footer { padding: 12px 17px; font-size: 11px; }
+  .h2-r00-header { gap: 10px; padding: 14px; }
+  .h2-r00-header h3 { font-size: 14px; }
+  .h2-r00-toggle { min-width: 75px; padding: 8px 11px; }
+  .h2-r00-content { padding: 0 14px; }
+  .h2-r00-decisions > div { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 16px 0; }
+  .h2-test-fields { grid-template-columns: minmax(0, 1fr); }
+  .h2-test-history .section-heading { align-items: flex-start; flex-wrap: wrap; }
+  .h2-study-modal { width: calc(100% - 20px); max-height: calc(100dvh - 24px); border-radius: 10px; }
+  .h2-study-modal-shell { max-height: calc(100dvh - 26px); }
+  .h2-study-modal-header { padding: 17px; gap: 12px; }
+  .h2-study-modal-header h2 { font-size: 17px; }
+  .h2-study-modal-header > button { padding: 8px 10px; }
+  .h2-study-modal-body { padding: 17px; }
+  .h2-study-definition > div { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .h2-reports-page .section-heading { flex-wrap: wrap; }
+  .h2-reports-list li { padding: 15px; gap: 14px; align-items: flex-start; flex-direction: column; }
+  .h2-report-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .h2-report-metrics > div { padding: 11px; }
+}

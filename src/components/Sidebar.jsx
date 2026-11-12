@@ -53,11 +53,17 @@ export default function Sidebar({ route, collapsed, onCollapse }) {
           <span className="sidebar-icon" aria-hidden="true">O</span><span className="sidebar-label">Devre Arası Oranları</span>
         </a>
         <div className="sidebar-section"><p className="sidebar-section-label">Modeller</p>
-          <a href={route.href(paths.secondHalfMinutes)} onClick={event => link(event, paths.secondHalfMinutes)}
-            aria-current={route.path === paths.secondHalfMinutes ? 'page' : undefined} title={collapsed ? 'Modeller · İkinci yarı süreleri' : undefined}>
-            <span className="sidebar-icon" aria-hidden="true">M</span><span className="sidebar-label">İkinci yarı süreleri</span>
+          <a href={route.href(paths.h2MinutesModel)} onClick={event => link(event, paths.h2MinutesModel)}
+            aria-current={route.path === paths.h2MinutesModel ? 'page' : undefined} title={collapsed ? 'H2 süre modeli' : undefined}>
+            <span className="sidebar-icon" aria-hidden="true">M</span><span className="sidebar-label">H2 süre modeli</span>
+          </a>
+          <a href={route.href(paths.h2ModelMethods)} onClick={event => link(event, paths.h2ModelMethods)} aria-current={route.path === paths.h2ModelMethods ? 'page' : undefined} title={collapsed ? 'Model açıklamaları' : undefined}>
+            <span className="sidebar-icon" aria-hidden="true">ƒ</span><span className="sidebar-label">Model açıklamaları</span>
           </a>
         </div>
+        <a href={route.href(paths.reports)} onClick={event => link(event, paths.reports)} aria-current={route.path === paths.reports ? 'page' : undefined} title={collapsed ? 'Reports' : undefined}>
+          <span className="sidebar-icon" aria-hidden="true">R</span><span className="sidebar-label">Reports</span>
+        </a>
       </nav>
 
       <p className="sidebar-bottom sidebar-label">Takımlar, maçlar ve kadrolar</p>
