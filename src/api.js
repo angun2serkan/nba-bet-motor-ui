@@ -42,6 +42,8 @@ export function createApi(baseUrl = '') {
     return data;
   }
   return {
+    h2DataInventory: signal => request('/api/models/h2-minutes/data-inventory', { signal }),
+    createH2DataInventory: (body, signal) => request('/api/models/h2-minutes/data-inventory', { method: 'POST', body: { idempotencyKey: body.idempotencyKey }, signal }),
     h2TestOptions: signal => request('/api/models/h2-minutes/options', { signal }),
     h2TestDefinitions: (filters = {}, signal) => request(`/api/models/h2-minutes/test-definitions?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 })}`, { signal }),
     h2TestDefinition: (id, signal) => request(`/api/models/h2-minutes/test-definitions/${encodeURIComponent(id)}`, { signal }),

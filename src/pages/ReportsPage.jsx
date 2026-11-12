@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Pagination from '../components/Pagination.jsx';
 import { H2ProtocolDetails, H2StudyModal } from '../components/H2StudyShared.jsx';
+import { H2DataInventoryDetails } from '../components/H2DataInventory.jsx';
 import { h2CardWindowLabel, h2Metric, h2ModelNames, h2SeasonLabel, h2Timestamp, h2Uuid, validH2Page, validH2Report } from '../h2TestDefinitions.js';
 import './h2MinutesModel.css';
 
@@ -22,6 +23,7 @@ function ReportMetrics({ metrics }) {
 }
 
 function ReportDetail({ value }) {
+  if (value.reportType === 'data_inventory') return <H2DataInventoryDetails key={value.id} value={value} />;
   return <>
     <h3>Ne test edildi?</h3><p className="h2-study-purpose">{value.purpose}</p>
     <dl className="h2-study-definition">
@@ -72,13 +74,13 @@ export default function ReportsPage({ api, connected, query, onQueryChange }) {
   }, [api, connected, query.reportId, detailRevision]);
 
   return <section className="panel h2-reports-page" aria-labelledby="h2-reports-title">
-    <div className="section-heading"><div><p className="eyebrow">MODEL ÇALIŞMALARI</p><h2 id="h2-reports-title">Reports</h2><p className="muted small">Tamamlanan testlerin açıklamalarını ve sonuçlarını rapor detaylarından incele.</p></div><button className="secondary-button" disabled={!connected || loading} onClick={() => setRevision(value => value + 1)}>Listeyi yenile</button></div>
+    <div className="section-heading"><div><p className="eyebrow">ARAŞTIRMA VE MODEL ÇALIŞMALARI</p><h2 id="h2-reports-title">Reports</h2><p className="muted small">Veri envanterlerini ve tamamlanan testlerin sonuçlarını rapor detaylarından incele.</p></div><button className="secondary-button" disabled={!connected || loading} onClick={() => setRevision(value => value + 1)}>Listeyi yenile</button></div>
     {!connected && <p className="notice warning">Raporları görüntülemek için backend bağlantısı gerekli.</p>}
     {listError && <p className="notice danger" role="alert">{listError}</p>}
     {loading && <p className="muted small" role="status">Raporlar yükleniyor…</p>}
-    {connected && !listError && currentList?.items.length === 0 && <p className="empty">Henüz rapor yok. Test tanımı kaydetmek sonuç raporu oluşturmaz; raporlar testler çalıştırıldığında burada listelenecek.</p>}
+    {connected && !listError && currentList?.items.length === 0 && <p className="empty">Henüz rapor yok. R02’den veri envanteri oluşturulduğunda veya bir test tamamlandığında raporu burada listelenir. Test tanımı kaydetmek sonuç raporu oluşturmaz.</p>}
     {connected && !listError && currentList?.items.length > 0 && <>
-      <ul className="h2-reports-list" aria-label="Test raporları">{currentList.items.map(value => <li key={value.id}><span>{value.title}</span><button className="secondary-button" aria-haspopup="dialog" aria-label={`Detayları göster: ${value.title}`} onClick={() => onQueryChange({ reportId: value.id })}>Detayları göster</button></li>)}</ul>
+      <ul className="h2-reports-list" aria-label="Araştırma raporları">{currentList.items.map(value => <li key={value.id}><span>{value.title}</span><button className="secondary-button" aria-haspopup="dialog" aria-label={`Detayları göster: ${value.title}`} onClick={() => onQueryChange({ reportId: value.id })}>Detayları göster</button></li>)}</ul>
       <Pagination data={currentList} loading={loading} onPage={page => onQueryChange({ page })} onPageSize={pageSize => onQueryChange({ pageSize, page: 1 })} />
     </>}
     <H2StudyModal open={Boolean(query.reportId)} title={detail?.id === query.reportId ? detail.title : 'Rapor detayları'} id="h2-report-dialog" onClose={() => onQueryChange({ reportId: null })}>

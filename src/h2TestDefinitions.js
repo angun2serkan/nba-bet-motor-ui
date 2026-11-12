@@ -40,8 +40,41 @@ export function validH2Options(value) {
 }
 
 export function validH2Report(value, id) {
+  if (value?.reportType === 'data_inventory') return validH2DataInventory(value) && value.id === id;
+  if (value?.reportType != null) return false;
   return Boolean(value && value.id === id && typeof value.title === 'string' && typeof value.purpose === 'string'
     && validH2Definition(value.testDefinition) && value.protocol?.version === 'h2-daily-current-season-v1'
     && Array.isArray(value.seasonResults) && value.seasonResults.every(row => row && [2023, 2024, 2025, 2026].includes(row.seasonEndYear))
     && Array.isArray(value.notes) && value.notes.every(note => typeof note === 'string'));
+}
+
+const inventoryStatuses = ['ready', 'derivable', 'attention', 'unavailable'];
+const inventoryText = value => typeof value === 'string';
+const inventoryCount = value => Number.isSafeInteger(value) && value >= 0;
+const uniqueBy = (values, key) => new Set(values.map(row => row?.[key])).size === values.length;
+const validInventoryCheck = row => Boolean(row && inventoryText(row.id) && inventoryText(row.title)
+  && inventoryStatuses.includes(row.status) && inventoryText(row.source) && inventoryText(row.detail)
+  && (row.observedCount == null || inventoryCount(row.observedCount))
+  && (row.expectedCount == null || inventoryCount(row.expectedCount)));
+
+export function validH2DataInventory(value) {
+  if (!value || !h2Uuid(value.id) || value.reportType !== 'data_inventory' || value.version !== 'h2-data-inventory-v1'
+    || value.status !== 'completed' || !inventoryText(value.title) || !inventoryText(value.purpose)
+    || !inventoryText(value.createdAt) || Number.isNaN(Date.parse(value.createdAt)) || value.protocol?.version !== 'h2-daily-current-season-v1'
+    || !Array.isArray(value.seasons) || value.seasons.length !== 4 || !uniqueBy(value.seasons, 'seasonEndYear')) return false;
+  let metricKeys;
+  for (const season of value.seasons) {
+    if (!season || ![2023, 2024, 2025, 2026].includes(season.seasonEndYear)
+      || !Array.isArray(season.metrics) || !season.metrics.length || !uniqueBy(season.metrics, 'key')
+      || !season.metrics.every(row => row && inventoryText(row.key) && inventoryText(row.label)
+        && inventoryCount(row.value) && inventoryText(row.unit) && inventoryText(row.note))
+      || !Array.isArray(season.checks) || !uniqueBy(season.checks, 'id') || !season.checks.every(validInventoryCheck)) return false;
+    const keys = season.metrics.map(row => row.key).sort().join('|');
+    if (metricKeys != null && keys !== metricKeys) return false;
+    metricKeys = keys;
+  }
+  return Boolean(Array.isArray(value.fields) && uniqueBy(value.fields, 'id')
+    && value.fields.every(row => validInventoryCheck(row) && inventoryText(row.question))
+    && Array.isArray(value.findings) && uniqueBy(value.findings, 'id') && value.findings.every(validInventoryCheck)
+    && Array.isArray(value.notes) && value.notes.every(inventoryText));
 }

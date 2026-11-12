@@ -4,7 +4,7 @@ export const h2ChecklistStorageKey = 'nba-bet-motor.h2-minutes-checklist-v2';
 export const h2ChecklistSteps = [
   { id: 'R00', title: 'Tahmin hedefini ve kapsamını sabitle', description: 'Hedef: Q3+Q4 süresi. Maç kadrosunda oynama ihtimali bulunan oyuncular için geçmiş kartları ve güncel H1 verilerini kullan; H1’de 0:00 alanları koru.' },
   { id: 'R01', title: 'Günlük test protokolünü ve raporlama altyapısını hazırla', description: '1 Ocak 2023’ten itibaren dört sezon kapsamını, sezon içi günlük eğitim kurallarını, kalıcı test tanımlarını ve Reports altyapısını oluştur.' },
-  { id: 'R02', title: 'Veri kaynaklarını ve kapsamlarını incele', description: 'Altı araştırma sorusu için mevcut alanları, eksiklikleri ve bilgilerin geçmişte kullanılabilirliğini belirle.' },
+  { id: 'R02', title: 'Veri kaynaklarını ve kapsamlarını incele', description: 'Dört sezonun sayısal kapsamını, altı araştırma sorusunun alanlarını ve tarih kontrollerini R02 bölümünde incele; veri envanterini Reports’a kaydet.' },
   { id: 'R03', title: 'Ortak oyuncu-maç veri setini oluştur', description: 'Geçmiş özellikleri ve devre girdisini sürümlü kaydet. H1’de oynamayan adayları koru ve gelecek veri sızıntısını test et.' },
   { id: 'R04', title: 'Oyuncunun normal H1/H2 sürelerini hesapla', description: 'Ortalamalar, oynama sıklığı, değişkenlik ve gözlem sayılarıyla oyuncunun normal rolünü temsil et.' },
   { id: 'R05', title: 'Süre trendini, rol değişimini ve kadro eksikliklerini incele', description: 'Süre artışının hangi koşullarda görüldüğünü ve trend ile kadro bilgisinin ek tahmin faydasını ölç.' },

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { h2ChecklistSteps, h2ChecklistStorageKey } from '../h2MinutesChecklist.js';
 import H2TestDefinitions from '../components/H2TestDefinitions.jsx';
+import H2DataInventory from '../components/H2DataInventory.jsx';
 import { H2ProtocolDetails } from '../components/H2StudyShared.jsx';
 import { paths, routeHref } from '../routes.js';
 import './h2MinutesModel.css';
@@ -117,6 +118,7 @@ export default function H2MinutesModelPage({ api, connected, query, onQueryChang
       <div id="h2-r01-content" className="h2-r00-content" hidden={!r01Expanded}><H2ProtocolDetails /></div>
     </section>
 
+    <H2DataInventory api={api} connected={connected} />
     <H2TestDefinitions api={api} connected={connected} query={query} onQueryChange={onQueryChange} />
 
     <dialog id="h2-checklist-dialog" className="h2-checklist-dialog" ref={dialog} aria-labelledby="h2-checklist-title" aria-describedby="h2-checklist-description" onClose={() => setOpen(false)} onClick={closeOnBackdrop} onKeyDown={keepFocusInDialog}>
