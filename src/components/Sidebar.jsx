@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { paths } from '../routes.js';
+import { isCardArchive, isCardManagement } from '../cardWorkspace.js';
 
-const scrapePages = [[paths.scrapeBoxScores, 'Box-score', 'B'], [paths.scrapeDepthCharts, 'Depth chart', 'D'], [paths.reviews, 'Review', 'R']];
+const scrapePages = [[paths.scrapeBoxScores, 'Box-score çekimi', 'B'], [paths.scrapeDepthCharts, 'Depth chart çekimi', 'D'], [paths.reviews, 'Review', 'R']];
 export default function Sidebar({ route, collapsed, onCollapse }) {
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 800px)').matches);
   const [open, setOpen] = useState(false);
@@ -45,9 +46,13 @@ export default function Sidebar({ route, collapsed, onCollapse }) {
       <div className="sidebar-brand"><span className="brand-mark" aria-hidden="true">N</span><span className="sidebar-label">NBA Bet Motor</span></div>
       <button className="sidebar-collapse" onClick={onCollapse} aria-label={collapsed ? 'Sol menüyü genişlet' : 'Sol menüyü daralt'} aria-expanded={!collapsed} aria-controls="sidebar-navigation"><span aria-hidden="true">{collapsed ? '›' : '‹'}</span><span className="sidebar-label">Menüyü daralt</span></button>
       <button className="sidebar-mobile-close" ref={closeButton} onClick={() => setOpen(false)} aria-label="Ana menüyü kapat">✕ <span>Kapat</span></button>
-      <nav id="sidebar-navigation" aria-label="Sayfalar"><div className="sidebar-section"><p className="sidebar-section-label">Scrape</p>
+      <nav id="sidebar-navigation" aria-label="Sayfalar"><div className="sidebar-section"><p className="sidebar-section-label">Veri yönetimi</p>
         {scrapePages.map(([path, label, icon]) => <a key={path} href={route.href(path)} onClick={event => link(event, path)} aria-current={route.path === path ? 'page' : undefined} title={collapsed ? `Scrape · ${label}` : undefined}><span className="sidebar-icon" aria-hidden="true">{icon}</span><span className="sidebar-label">{label}</span></a>)}
-      </div><a className="sidebar-teams" href={route.href(paths.teams)} onClick={event => link(event, paths.teams)} aria-current={teamsActive ? 'page' : undefined} title={collapsed ? 'Teams' : undefined}><span className="sidebar-icon" aria-hidden="true">T</span><span className="sidebar-label">Teams</span></a><a href={route.href(paths.players)} onClick={event => link(event, paths.players)} aria-current={playersActive ? 'page' : undefined} title={collapsed ? 'Players' : undefined}><span className="sidebar-icon" aria-hidden="true">P</span><span className="sidebar-label">Players</span></a><a className="sidebar-card-link" href={route.href(paths.annualCards)} onClick={event => link(event, paths.annualCards)} aria-current={[paths.annualCards, paths.dailyCards, paths.historicalCards].includes(route.path) ? 'page' : undefined} title={collapsed ? 'Oyuncu kartları' : undefined}><span className="sidebar-icon" aria-hidden="true">K</span><span className="sidebar-label">Oyuncu kartları</span></a>
+        <a href={route.href(paths.annualCards)} onClick={event => link(event, paths.annualCards)} aria-current={isCardManagement(route.path) ? 'page' : undefined} title={collapsed ? 'Kart üretimi' : undefined}><span className="sidebar-icon" aria-hidden="true">K</span><span className="sidebar-label">Kart üretimi</span></a>
+      </div><a className="sidebar-teams" href={route.href(paths.teams)} onClick={event => link(event, paths.teams)} aria-current={teamsActive ? 'page' : undefined} title={collapsed ? 'Teams' : undefined}><span className="sidebar-icon" aria-hidden="true">T</span><span className="sidebar-label">Teams</span></a><a href={route.href(paths.players)} onClick={event => link(event, paths.players)} aria-current={playersActive ? 'page' : undefined} title={collapsed ? 'Players' : undefined}><span className="sidebar-icon" aria-hidden="true">P</span><span className="sidebar-label">Players</span></a><a className="sidebar-card-link" href={route.href(paths.annualCardArchive)} onClick={event => link(event, paths.annualCardArchive)} aria-current={isCardArchive(route.path) ? 'page' : undefined} title={collapsed ? 'Oyuncu kartları' : undefined}><span className="sidebar-icon" aria-hidden="true">K</span><span className="sidebar-label">Oyuncu kartları</span></a>
+        <a href={route.href(paths.depthCharts)} onClick={event => link(event, paths.depthCharts)} aria-current={[paths.depthCharts, paths.depthChartDetail].includes(route.path) ? 'page' : undefined} title={collapsed ? 'Depth Charts' : undefined}>
+          <span className="sidebar-icon" aria-hidden="true">D</span><span className="sidebar-label">Depth Charts</span>
+        </a>
         <a href={route.href(paths.halftimeOdds)} onClick={event => link(event, paths.halftimeOdds)}
           aria-current={route.path === paths.halftimeOdds ? 'page' : undefined} title={collapsed ? 'Devre Arası Oranları' : undefined}>
           <span className="sidebar-icon" aria-hidden="true">O</span><span className="sidebar-label">Devre Arası Oranları</span>

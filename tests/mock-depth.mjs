@@ -118,7 +118,9 @@ export function createDepthFixture(respond) {
             entries: sourceEntries(versionId),
             warnings: scenario === 'depth-empty' ? [] : [{ positionCode: 'C', sourceOrder: 1, field: 'pointsPerGame', rawValue: 'invalid', reason: 'invalid_number' }] });
         }
-      } else if (path === '/api/depth-charts/runs' && request.method === 'GET') respond(response, 200, [...histories.values()].reverse());
+      } else if (path === '/api/depth-charts/runs/summaries' && request.method === 'GET') page([...histories.values()].reverse().map(({ sources, ...summary }) => summary));
+      else if (/\/runs\/\d+\/status$/.test(path)) { const run = histories.get(Number(path.split('/')[4])); if (!run) respond(response, 404, { title: 'Run not found' }); else { const { sources, ...summary } = run; respond(response, 200, summary); } }
+      else if (path === '/api/depth-charts/runs' && request.method === 'GET') respond(response, 200, [...histories.values()].reverse());
       else if (path === '/api/depth-charts/runs' && request.method === 'POST') {
         const active = this.active() || activeBoxRun;
         if (active) respond(response, 409, { title: 'Already active', runId: active.runId, jobType: active.jobType || 'box_scores' });

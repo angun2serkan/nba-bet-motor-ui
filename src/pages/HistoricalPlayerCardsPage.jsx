@@ -12,17 +12,38 @@ const referencePageSize = 25;
 const timestamp = value => value ? new Date(value).toLocaleString('tr-TR') : '—';
 const ErrorNotice = ({ message }) => message ? <p className="notice danger" role="alert">{message}</p> : null;
 
-export default function HistoricalPlayerCardsPage({ api, connected, query, onQueryChange, onNavigate }) {
+function HistoricalCardArchive({ api, connected, query, onQueryChange, onNavigate }) {
+  const [options, setOptions] = useState(null), [error, setError] = useState('');
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    if (!connected) return;
+    const controller = new AbortController(); setError('');
+    api.playerCardArchiveOptions(controller.signal).then(value => { if (!controller.signal.aborted) setOptions(value); })
+      .catch(cause => { if (!controller.signal.aborted) setError(cause.message); });
+    return () => controller.abort();
+  }, [api, connected, refresh]);
+  const refreshArchive = () => { api.invalidatePlayerCardArchive?.(); setRefresh(value => value + 1); };
+  return <div className="historical-cards-page">
+    <div className="section-heading"><div><h2>Tarihsel oyuncu kartları</h2><p className="muted small">Yayımlanmış veri setinden maç gününü ve oyuncuyu seçerek kayıtlı kartı incele.</p></div><button className="secondary-button" onClick={() => onNavigate(paths.historicalCards, { seasonEndYear: query.seasonEndYear })}>Kart üretimine git</button></div>
+    <section className="panel"><label className="field historical-season-label">Arşiv sezonu<select value={query.seasonEndYear || ''} disabled={!connected || !options} onChange={event => onQueryChange({ seasonEndYear: event.target.value, datasetId: null, expectedManifestHash: '', datasetPage: 1, asOfDateExclusive: '', dayPage: 1, playerId: null, playerFilterId: null, playerPage: 1 })}><option value="">Tüm sezonlar</option>{options?.seasons.map(row => <option key={row.seasonEndYear} value={row.seasonEndYear}>{row.label || season(row.seasonEndYear)}</option>)}</select></label><ErrorNotice message={error} /></section>
+    <HistoricalDatasetInspector api={api} connected={connected} query={query} onQueryChange={onQueryChange} onNavigate={onNavigate} publishedOnly progressive refreshKey={refresh} onRefresh={refreshArchive} />
+  </div>;
+}
+
+export default function HistoricalPlayerCardsPage(props) {
+  return props.mode === 'browse' ? <HistoricalCardArchive {...props} /> : <HistoricalCardManagement {...props} />;
+}
+
+function HistoricalCardManagement({ api, connected, query, onQueryChange, onNavigate }) {
   const [catalogue, setCatalogue] = useState(null), [catalogueLoading, setCatalogueLoading] = useState(false);
   const [catalogueError, setCatalogueError] = useState(''), [refresh, setRefresh] = useState(0);
   const [referenceState, setReferenceState] = useState(null), [referenceLoading, setReferenceLoading] = useState(false);
   const [referenceError, setReferenceError] = useState(null), [referenceCache, setReferenceCache] = useState({});
   const [previewState, setPreviewState] = useState(null), [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState(null);
-  const [cleanupRefresh, setCleanupRefresh] = useState(0);
   const requests = useRef({ catalogue: null, references: null, preview: null });
   const generations = useRef({ catalogue: 0, references: 0, preview: 0 });
-  const latest = useRef(null), previewHeading = useRef(null), inspectorHeading = useRef(null);
+  const latest = useRef(null), previewHeading = useRef(null);
   const scopeKey = historicalSelectionKey(query);
   const selectedYear = Number(query.seasonEndYear);
   const currentCatalogue = catalogue?.refresh === refresh ? catalogue.value : null;
@@ -159,8 +180,9 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
 
   return <div className="historical-cards-page">
     <div className="section-heading"><div><h2>Tarihsel veri setleri</h2><p className="muted small">Geçmiş sezonun kapsamını kontrol edin, oyuncu-gün üretimini başlatın ve izleyin.</p></div>
-      <button type="button" className="secondary-button" onClick={() => { inspectorHeading.current?.focus({ preventScroll: true }); inspectorHeading.current?.scrollIntoView({ block: 'start', behavior: 'auto' }); }}>Veri setlerini incele</button>
+      <button type="button" className="secondary-button" onClick={() => onNavigate(paths.historicalCardArchive, { seasonEndYear: query.seasonEndYear })}>Hazır kartları incele</button>
     </div>
+    {query.datasetId && <p className="notice">Bu bağlantı veri seti #{query.datasetId} seçimini içeriyor. <button type="button" className="text-button" onClick={() => onNavigate(paths.historicalCardArchive, { seasonEndYear: query.seasonEndYear, datasetId: query.datasetId, expectedManifestHash: query.expectedManifestHash, asOfDateExclusive: query.asOfDateExclusive, playerId: query.playerId })}>Veri setini arşivde aç</button></p>}
     <section className="panel historical-selection" aria-labelledby="historical-selection-title">
       <div className="section-heading"><h3 id="historical-selection-title">Sezon ve referans seçimi</h3><button type="button" className="secondary-button"
         disabled={!connected || catalogueLoading} onClick={refreshOptions}>Seçenekleri yenile</button></div>
@@ -193,7 +215,7 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
             onChange={() => changeSelection({ referencePublicationId: row.publicationId })} /><span>Yayın #{row.publicationId}</span></label></th><td>{season(row.seasonEndYear)}</td><td>{integer(row.playerCount)}</td><td>{timestamp(row.publishedAt)}</td></tr>)}
         </tbody></table></div>}
         {references?.total === 0 && <div className="notice warning" role="status"><p>Önceki sezon için uyumlu, tam ve yayımlanmış sabit kart bulunmuyor.</p>
-          {selectedYear > 1947 && <button type="button" className="text-button" onClick={() => onNavigate(paths.annualCards, { seasonEndYear: String(selectedYear - 1) })}>Önceki sezonun sabit kartlarını aç</button>}</div>}
+          {selectedYear > 1947 && <button type="button" className="text-button" onClick={() => onNavigate(paths.annualCards, { seasonEndYear: String(selectedYear - 1) })}>Önceki sezonun sabit kartlarını üret</button>}</div>}
         {references && references.total > 0 && <Pagination data={references} loading={referenceLoading || !connected} pageSizes={[referencePageSize]}
           onPage={referencePage => onQueryChange({ referencePage })} onPageSize={() => {}} />}
       </fieldset>}
@@ -238,9 +260,7 @@ export default function HistoricalPlayerCardsPage({ api, connected, query, onQue
         <div><dt>Dondurulmuş kaynak</dt><dd>{preview.existingSourceId ? `#${preview.existingSourceId}` : 'Henüz oluşturulmamış'}</dd></div><div><dt>Saklanan veri kesiti</dt><dd>{preview.existingSnapshotId ? `#${preview.existingSnapshotId}` : 'Henüz oluşturulmamış'}</dd></div>
       </dl>{preview.inputHash && <p className="historical-source-hash"><span>Kaynak hash'i</span><code>{preview.inputHash}</code></p>}</details>}
     </section>}
-    <HistoricalProductionPanel api={api} connected={connected} query={query} onQueryChange={onQueryChange} preview={preview} selectionKey={scopeKey}
-      onCleanupChange={() => setCleanupRefresh(value => value + 1)}
-      onCleanup={() => { refreshOptions(); setCleanupRefresh(value => value + 1); }} />
-    <HistoricalDatasetInspector api={api} connected={connected} query={query} onQueryChange={onQueryChange} onNavigate={onNavigate} headingRef={inspectorHeading} refreshKey={cleanupRefresh} />
+    <HistoricalProductionPanel api={api} connected={connected} query={query} onQueryChange={onQueryChange} onNavigate={onNavigate} preview={preview} selectionKey={scopeKey}
+      onCleanup={refreshOptions} />
   </div>;
 }

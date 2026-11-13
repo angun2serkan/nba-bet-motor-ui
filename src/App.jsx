@@ -6,7 +6,6 @@ import useActiveJob from './useActiveJob.js';
 import { jobTypeLabel } from './depthCharts.js';
 import BoxScoreScrapePage from './pages/BoxScoreScrapePage.jsx';
 import BoxScoreListPage from './pages/BoxScoreListPage.jsx';
-import DepthChartScrapePage from './pages/DepthChartScrapePage.jsx';
 import DepthChartListPage from './pages/DepthChartListPage.jsx';
 import DepthChartDetailPage from './pages/DepthChartDetailPage.jsx';
 import ReviewPage from './pages/ReviewPage.jsx';
@@ -15,19 +14,21 @@ import TeamDetailPage from './pages/TeamDetailPage.jsx';
 import GameDetailPage from './pages/GameDetailPage.jsx';
 import PlayersPage from './pages/PlayersPage.jsx';
 import PlayerDetailPage from './pages/PlayerDetailPage.jsx';
-import DailyPlayerCardsPage from './pages/DailyPlayerCardsPage.jsx';
-import AnnualPlayerCardsPage from './pages/AnnualPlayerCardsPage.jsx';
 import PlayerCardTabs from './components/PlayerCardTabs.jsx';
 import { PlayerNavigationContext } from './components/PlayerName.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import { readSidebarPreference, writeSidebarPreference } from './sidebar.js';
+import { cardWorkspace, cardWorkspaces, isCardArchive } from './cardWorkspace.js';
 
 const api = createApi(import.meta.env.VITE_API_BASE_URL || '');
 const HistoricalPlayerCardsPage = lazy(() => import('./pages/HistoricalPlayerCardsPage.jsx'));
+const AnnualPlayerCardsPage = lazy(() => import('./pages/AnnualPlayerCardsPage.jsx'));
+const DailyPlayerCardsPage = lazy(() => import('./pages/DailyPlayerCardsPage.jsx'));
 const HalftimeOddsPage = lazy(() => import('./pages/HalftimeOddsPage.jsx'));
 const H2MinutesModelPage = lazy(() => import('./pages/H2MinutesModelPage.jsx'));
 const H2ModelMethodsPage = lazy(() => import('./pages/H2ModelMethodsPage.jsx'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage.jsx'));
+const DepthChartScrapePage = lazy(() => import('./pages/DepthChartScrapePage.jsx'));
 export default function App() {
   const route = useHashRoute();
   const [connection, setConnection] = useState('checking');
@@ -59,7 +60,9 @@ export default function App() {
   const activeJob = useActiveJob(api, connected);
   const props = { api, connected, query: route.query, onQueryChange: route.changeQuery, onNavigate: route.navigate };
   const depthDetail = route.path === paths.depthChartDetail;
-  const pageTitles = { [paths.historicalCards]: 'Oyuncu kartları / Tarihsel veri setleri', [paths.annualCards]: 'Oyuncu kartları / Sabit sezon kartları', [paths.dailyCards]: 'Oyuncu kartları / Günlük üretim', [paths.scrapeBoxScores]: 'Scrape / Box-score', [paths.scrapeDepthCharts]: 'Scrape / Depth chart', [paths.reviews]: 'Scrape / Review', [paths.teams]: 'Teams', [paths.teamDetail]: 'Teams / Takım detayı', [paths.gameDetail]: 'Maç detayı', [paths.players]: 'Players', [paths.playerDetail]: 'Players / Oyuncu profili', [paths.boxScores]: 'Box-Scores', [paths.depthCharts]: 'Depth chart arşivi', [paths.depthChartDetail]: 'Depth chart arşivi / Takım detayı', [paths.halftimeOdds]: 'Devre Arası Oranları', [paths.h2MinutesModel]: 'Modeller / H2 süre modeli', [paths.h2ModelMethods]: 'Modeller / Model açıklamaları', [paths.reports]: 'Reports' };
+  const cardSection = cardWorkspace(route.path), cardMode = isCardArchive(route.path) ? 'browse' : 'manage';
+  const pageTitles = { [paths.historicalCards]: 'Oyuncu kartları / Tarihsel veri setleri', [paths.annualCards]: 'Oyuncu kartları / Sabit sezon kartları', [paths.dailyCards]: 'Oyuncu kartları / Günlük üretim', [paths.scrapeBoxScores]: 'Scrape / Box-score', [paths.scrapeDepthCharts]: 'Veri yönetimi / Depth chart çekimi', [paths.reviews]: 'Scrape / Review', [paths.teams]: 'Teams', [paths.teamDetail]: 'Teams / Takım detayı', [paths.gameDetail]: 'Maç detayı', [paths.players]: 'Players', [paths.playerDetail]: 'Players / Oyuncu profili', [paths.boxScores]: 'Box-Scores', [paths.depthCharts]: 'Depth Charts / Takım kontrol listesi', [paths.depthChartDetail]: 'Depth Charts / Takım düzeni', [paths.halftimeOdds]: 'Devre Arası Oranları', [paths.h2MinutesModel]: 'Modeller / H2 süre modeli', [paths.h2ModelMethods]: 'Modeller / Model açıklamaları', [paths.reports]: 'Reports' };
+  for (const section of cardWorkspaces) { pageTitles[section.manage] = `Veri yönetimi / Kart üretimi / ${section.label}`; pageTitles[section.browse] = `Oyuncu kartları / Arşiv / ${section.label}`; }
   const showActiveRun = () => route.navigate(activeJob.run.jobType === 'depth_charts' ? paths.scrapeDepthCharts : paths.scrapeBoxScores, { runId: activeJob.run.runId });
   return <div className={`app-shell ${collapsed ? 'sidebar-is-collapsed' : ''}`}><Sidebar route={route} collapsed={collapsed} onCollapse={toggleSidebar} /><main className="app app-content" id="main-content">
     <header className="app-header">
@@ -72,18 +75,18 @@ export default function App() {
     {connected && activeJob.status === 'checking' && <p className="muted small" role="status">Aktif çalışma kontrol ediliyor…</p>}
     {connected && activeJob.error && <div className="notice warning active-job" role="alert"><span>Aktif çalışma bilgisi doğrulanamadı. {activeJob.error}</span><button className="small-button" onClick={() => activeJob.refresh()}>Durumu yenile</button></div>}
     {!connected && connection !== 'checking' && <p className="notice warning" role="status">Backend bağlantısı kurulamadı. Backend’i çalıştırıp bağlantıyı yenileyin.</p>}
-    {[paths.annualCards, paths.dailyCards, paths.historicalCards].includes(route.path) && <PlayerCardTabs route={route} />}
+    {cardSection && <PlayerCardTabs route={route} />}
     <PlayerNavigationContext value={{ seasonEndYear: route.query.seasonEndYear, returnTo: routeHref(route.path, route.query), onNavigate: route.navigate }}>
     {route.path === paths.players && <PlayersPage {...props} />}
-    {route.path === paths.annualCards && <AnnualPlayerCardsPage {...props} />}
-    {route.path === paths.dailyCards && <DailyPlayerCardsPage {...props} />}
-    {route.path === paths.historicalCards && <Suspense fallback={<p className="empty" role="status">Tarihsel veri seti ekranı yükleniyor…</p>}><HistoricalPlayerCardsPage {...props} /></Suspense>}
+    {cardSection?.kind === 'annual' && <Suspense fallback={<p className="empty" role="status">Sabit sezon kartları yükleniyor…</p>}><AnnualPlayerCardsPage key={cardMode} {...props} mode={cardMode} /></Suspense>}
+    {cardSection?.kind === 'daily' && <Suspense fallback={<p className="empty" role="status">Günlük kartlar yükleniyor…</p>}><DailyPlayerCardsPage key={cardMode} {...props} mode={cardMode} /></Suspense>}
+    {cardSection?.kind === 'historical' && <Suspense fallback={<p className="empty" role="status">Tarihsel veri seti ekranı yükleniyor…</p>}><HistoricalPlayerCardsPage key={cardMode} {...props} mode={cardMode} /></Suspense>}
     {route.path === paths.playerDetail && <PlayerDetailPage {...props} />}
     {route.path === paths.teams && <TeamsPage {...props} />}
     {route.path === paths.teamDetail && <TeamDetailPage {...props} draftCache={layoutDraftCache.current} />}
     {route.path === paths.gameDetail && <GameDetailPage {...props} />}
     {route.path === paths.scrapeBoxScores && <BoxScoreScrapePage {...props} activeJob={activeJob} />}
-    {route.path === paths.scrapeDepthCharts && <DepthChartScrapePage {...props} activeJob={activeJob} />}
+    {route.path === paths.scrapeDepthCharts && <Suspense fallback={<p className="empty" role="status">Veri çekme ekranı yükleniyor…</p>}><DepthChartScrapePage {...props} activeJob={activeJob} /></Suspense>}
     {route.path === paths.reviews && <ReviewPage {...props} draftCache={draftCache.current} sourceDraftCache={sourceDraftCache.current} onChanged={() => {}} />}
     {route.path === paths.boxScores && <BoxScoreListPage {...props} />}
     {route.path === paths.halftimeOdds && <Suspense fallback={<p className="empty" role="status">Devre arası ekranı yükleniyor…</p>}>

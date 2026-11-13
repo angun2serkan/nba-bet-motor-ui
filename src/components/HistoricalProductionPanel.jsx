@@ -4,6 +4,8 @@ import { historicalJobCanCancel, historicalJobCanRetry, historicalJobStatusLabel
 import useHistoricalProduction from '../useHistoricalProduction.js';
 import Pagination from './Pagination.jsx';
 import HistoricalCleanupJobsPanel from './HistoricalCleanupJobsPanel.jsx';
+import CardWorkspaceModal from './CardWorkspaceModal.jsx';
+import { paths } from '../routes.js';
 
 const timestamp = value => value ? new Date(value).toLocaleString('tr-TR') : '—';
 const statuses = ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'partial', 'failed', 'interrupted', 'cancelled'];
@@ -29,7 +31,7 @@ function Progress({ label, value }) {
   </div>;
 }
 
-export default function HistoricalProductionPanel({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup, onCleanupChange }) {
+export default function HistoricalProductionPanel({ api, connected, query, onQueryChange, onNavigate, preview, selectionKey, onCleanup, onCleanupChange }) {
   const production = useHistoricalProduction({ api, connected, query, onQueryChange, preview, selectionKey, onCleanup, onCleanupChange });
   const { history, job, historyLoading, jobLoading, historyError, jobError, action, actionError, pendingIntent,
     storageError, canStart, canRefresh, canCancel, canRetry } = production;
@@ -41,6 +43,7 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
   }, [job?.jobId]);
   const progress = historicalProgress(job);
   const published = job?.status === 'succeeded' && job.datasetStatus === 'published' && Boolean(job.manifestHash);
+  useEffect(() => { if (published) api.invalidatePlayerCardArchive?.(); }, [api, published, job?.jobId, job?.manifestHash]);
   const differs = job && preview && (job.seasonEndYear !== preview.scope.seasonEndYear
     || job.referencePublicationId !== preview.scope.referencePublicationId
     || job.fromDate !== preview.scope.fromDate || job.toDate !== preview.scope.toDate);
@@ -99,6 +102,7 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
         <Pagination data={history} loading={historyLoading || !connected} onPage={jobPage => onQueryChange({ jobPage })}
           onPageSize={jobPageSize => onQueryChange({ jobPageSize, jobPage: 1 })} />
       </>}
+      <CardWorkspaceModal open={Boolean(query.jobId)} title={job ? `Tarihsel üretim çalışması #${job.jobId}` : 'Tarihsel üretim çalışması'} id="historical-job-modal" onClose={() => onQueryChange({ jobId: null })}>
       <ErrorNotice message={jobError} />
       {jobLoading && !job && <p className="muted small" role="status">Seçilen çalışma yükleniyor…</p>}
       {job ? <div className="historical-job-detail" aria-labelledby="historical-job-title" role="region">
@@ -111,7 +115,7 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
         {differs && <p className="notice warning">Bu çalışma yukarıdaki kapsam seçiminden farklıdır. Aşağıdaki durum ve işlemler yalnız #{job.jobId} çalışmasına aittir.</p>}
         {production.targetDeleting && <p className="notice warning" role="status">Bu kapsam bir temizleme işi için ayrıldı. Üretim veya yeniden deneme başlatılamaz.
           {production.targetCleanup && <> <a href={`#historical-cleanup-${production.targetCleanup.cleanupId}`} onClick={event => {
-            event.preventDefault(); document.getElementById(`historical-cleanup-${production.targetCleanup.cleanupId}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            event.preventDefault(); onQueryChange({ jobId: null }); requestAnimationFrame(() => document.getElementById(`historical-cleanup-${production.targetCleanup.cleanupId}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
           }}>Temizleme ilerlemesini göster</a></>}
         </p>}
         {job.parentJobId && <p className="muted small">Bu, #{job.parentJobId} çalışmasının aynı sabit girdilerle yeniden denemesidir. <button type="button" className="text-button" onClick={() => onQueryChange({ jobId: job.parentJobId })}>Önceki denemeyi göster</button></p>}
@@ -152,7 +156,7 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
           : job.status === 'prepared' || job.status === 'succeeded' ? <p className="notice warning" role="status">Hesaplama tamamlandı; veri setinin atomik yayın doğrulaması bekleniyor. Henüz yayımlanmış veri seti olarak kullanılmamalı.</p>
             : job.status === 'cancel_requested' ? <p className="notice warning" role="status">İptal isteği alındı. Çalışmanın durduğu kesinleşene kadar durum izleniyor; tamamlanan günler korunur.</p>
               : ['queued', 'capturing'].includes(job.status) && job.datasetId == null ? <p className="notice warning" role="status">Kaynak ve veri seti hazırlanmayı bekliyor. Kapsam sayıları kaynak bağlandıktan sonra belli olacak.</p> : null}
-        {published && <div className="form-actions"><button type="button" className="secondary-button" onClick={() => onQueryChange({ datasetId: job.datasetId, expectedManifestHash: job.manifestHash,
+        {published && <div className="form-actions"><button type="button" className="secondary-button" onClick={() => onNavigate(paths.historicalCardArchive, { seasonEndYear: String(job.seasonEndYear), datasetId: job.datasetId, expectedManifestHash: job.manifestHash,
           asOfDateExclusive: '', dayPage: 1, playerId: null, playerFilterId: null, playerPage: 1 })}>Yayımlanan veri setini incele</button></div>}
         {job.message && <p className={`notice ${['failed', 'partial', 'interrupted'].includes(job.status) ? 'warning' : 'historical-job-message'}`}>{job.message}</p>}
         <dl className="historical-job-times"><div><dt>Son tamamlanan gün</dt><dd>{date(job.lastCompletedDate)}</dd></div><div><dt>Başlangıç</dt><dd>{timestamp(job.startedAt)}</dd></div><div><dt>Bitiş</dt><dd>{timestamp(job.completedAt)}</dd></div></dl>
@@ -168,7 +172,8 @@ export default function HistoricalProductionPanel({ api, connected, query, onQue
           {job.expectedSourceHash && <p className="historical-source-hash"><span>Seçilen kaynak hash'i</span><code>{job.expectedSourceHash}</code></p>}
           {job.manifestHash && <p className="historical-source-hash"><span>Yayın manifest'i</span><code>{job.manifestHash}</code></p>}
         </details>
-      </div> : !query.jobId && <p className="empty">Durumunu ve ilerlemesini görmek için bir çalışma seçin.</p>}
+      </div> : null}
+      </CardWorkspaceModal>
     </section>
     <HistoricalCleanupJobsPanel state={production.cleanupJobs} connected={connected} />
   </>;

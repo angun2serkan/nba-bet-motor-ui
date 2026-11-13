@@ -1,0 +1,24 @@
+.depth-import-history th[scope="row"] { font-size: .88rem; text-align: left; }
+.depth-import-completed { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.depth-active-detail { margin: 0 0 1rem; }
+.depth-run-dialog { width: min(1100px, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid #d5deea; border-radius: 16px; color: #233047; background: #f7f9fc; box-shadow: 0 24px 80px #0b173b40; }
+.depth-run-dialog::backdrop { background: #11233d99; }
+.depth-run-dialog-header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.4rem; background: #fff; border-bottom: 1px solid #dbe3ef; }
+.depth-run-dialog-header h2, .depth-run-dialog-header p { margin: 0; }
+.depth-run-dialog-body { padding: 1.2rem; }
+.depth-run-dialog-body > .panel { margin-top: 0; }
+.depth-import-disclosure { border: 1px solid #dbe3ef; border-radius: 12px; background: #fff; margin-top: 1rem; padding: 1rem; }
+.depth-import-disclosure > .section-heading { margin: 0; }
+.depth-import-disclosure > .section-heading h3 { margin: 0; }
+.depth-import-disclosure > div:not(.section-heading):not([hidden]) { margin-top: 1rem; }
+.depth-import-disclosure .panel { margin-bottom: 0; box-shadow: none; }
+.depth-source-responses ul { list-style: none; margin: 0; padding: 0; }
+.depth-source-responses li { display: grid; gap: .35rem; padding: .8rem 0; border-bottom: 1px solid #e3e9f1; font-size: .85rem; }
+.depth-source-responses a { overflow-wrap: anywhere; }
+.depth-import-season-details { margin-top: 1rem; }
+@media (max-width: 600px) {
+  .depth-run-dialog { width: calc(100vw - 1rem); max-height: calc(100dvh - 1rem); }
+  .depth-run-dialog-header, .depth-run-dialog-body, .depth-import-disclosure { padding: .8rem; }
+  .depth-run-dialog .section-heading, .depth-import-completed { align-items: stretch; flex-direction: column; }
+  .depth-run-dialog .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

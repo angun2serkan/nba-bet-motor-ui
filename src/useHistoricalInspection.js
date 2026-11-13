@@ -32,20 +32,21 @@ function useHistoricalRead({ resourceKey, enabled, load, validate, label, onLoad
   return { value: visible?.value ?? null, loading: Boolean(enabled && (!visible || visible.loading)), error: visible?.error || '' };
 }
 
-export default function useHistoricalInspection({ api, connected, query, onQueryChange, refreshKey = 0 }) {
+export default function useHistoricalInspection({ api, connected, query, onQueryChange, refreshKey = 0, publishedOnly = false, progressive = false }) {
   const [refreshToken, setRefreshToken] = useState(0);
   const latest = useRef(null), connection = useRef({ connected, epoch: 0 }), rejectedPlayer = useRef(null);
   if (connection.current.connected !== connected) connection.current = { connected, epoch: connection.current.epoch + 1 };
   const epoch = `${connection.current.epoch}:${refreshToken}:${refreshKey}`;
   latest.current = { query, onQueryChange };
-  const listKey = JSON.stringify([epoch, query.seasonEndYear, query.datasetStatus, query.datasetPage, query.datasetPageSize]);
+  const datasetStatus = publishedOnly ? 'published' : query.datasetStatus;
+  const listKey = JSON.stringify([epoch, query.seasonEndYear, datasetStatus, query.datasetPage, query.datasetPageSize]);
   const datasetsRead = useHistoricalRead({
-    resourceKey: listKey, enabled: connected,
+    resourceKey: listKey, enabled: connected && (!progressive || !id(query.datasetId)),
     load: signal => api.historicalDatasets({ ...(query.seasonEndYear ? { seasonEndYear: Number(query.seasonEndYear) } : {}),
-      ...(query.datasetStatus ? { status: query.datasetStatus } : {}), page: query.datasetPage, pageSize: query.datasetPageSize }, signal),
+      ...(datasetStatus ? { status: datasetStatus } : {}), page: query.datasetPage, pageSize: query.datasetPageSize }, signal),
     validate: value => historicalInspectionPage(value) && value.page === query.datasetPage && value.pageSize === query.datasetPageSize
       && value.items.every(row => historicalDatasetMatches(row, row?.datasetId)
-        && (!query.seasonEndYear || row.seasonEndYear === Number(query.seasonEndYear)) && (!query.datasetStatus || row.status === query.datasetStatus)),
+        && (!query.seasonEndYear || row.seasonEndYear === Number(query.seasonEndYear)) && (!datasetStatus || row.status === datasetStatus)),
     label: 'Veri seti listesi',
     onLoaded: value => {
       const lastPage = Math.max(1, Math.ceil(value.total / value.pageSize));
@@ -59,8 +60,10 @@ export default function useHistoricalInspection({ api, connected, query, onQuery
     validate: value => historicalDatasetMatches(value, query.datasetId), label: 'Veri seti yanıtı',
   });
   const pinMismatch = datasetRead.value && !historicalDatasetMatches(datasetRead.value, query.datasetId, query.expectedManifestHash);
-  const dataset = pinMismatch ? null : datasetRead.value;
-  const inspectable = dataset && dataset.status !== 'deleting';
+  const seasonMismatch = publishedOnly && datasetRead.value && query.seasonEndYear
+    && datasetRead.value.seasonEndYear !== Number(query.seasonEndYear);
+  const dataset = pinMismatch || seasonMismatch ? null : datasetRead.value;
+  const inspectable = dataset && dataset.status !== 'deleting' && (!publishedOnly || dataset.status === 'published');
   const versionKey = historicalInspectionDatasetKey(dataset);
   const selectedDay = query.asOfDateExclusive;
   const dateValid = inspectable && historicalInspectionDate(selectedDay) && selectedDay >= dataset.fromDate && selectedDay <= dataset.toDate;
@@ -73,7 +76,7 @@ export default function useHistoricalInspection({ api, connected, query, onQuery
   }, [connected, dataset, query.expectedManifestHash]);
 
   const daysRead = useHistoricalRead({
-    resourceKey: daysKey, enabled: connected && Boolean(inspectable),
+    resourceKey: daysKey, enabled: connected && Boolean(inspectable) && (!progressive || !selectedDay),
     load: signal => api.historicalDatasetDays(dataset.datasetId, { page: query.dayPage, pageSize: query.dayPageSize }, signal),
     validate: value => historicalDaysMatch(value, dataset) && value.days.page === query.dayPage && value.days.pageSize === query.dayPageSize,
     label: 'Maç günü listesi',
@@ -138,7 +141,8 @@ export default function useHistoricalInspection({ api, connected, query, onQuery
     datasets: datasetsRead.value, dataset, days: daysRead.value, day, players: playersRead.value, playerDetail: playerRejected ? null : playerRead.value,
     datasetsLoading: datasetsRead.loading, datasetLoading: datasetRead.loading, daysLoading: daysRead.loading,
     dayLoading: dayRead.loading, playersLoading: playersRead.loading, playerLoading: playerRead.loading,
-    datasetsError: datasetsRead.error, datasetError: pinMismatch ? 'Seçili veri setinin manifesti bağlantıdaki sabit yayın sürümüyle eşleşmiyor. Başka bir sürüm otomatik seçilmedi.' : datasetRead.error,
+    datasetsError: datasetsRead.error, datasetError: pinMismatch ? 'Seçili veri setinin manifesti bağlantıdaki sabit yayın sürümüyle eşleşmiyor. Başka bir sürüm otomatik seçilmedi.'
+      : seasonMismatch ? 'Seçili veri seti arşivde seçilen sezona ait değil. Sezonu veya veri setini değiştirin.' : datasetRead.error,
     daysError: daysRead.error, dayError: selectedDay && inspectable && !dateValid ? 'Seçilen gün veri setinin tarih aralığında olmalıdır.' : dayRead.error,
     playersError: playersRead.error, playerError: playerRejected ? mismatch('Oyuncu-gün satırı') : playerRead.error,
     refresh: () => setRefreshToken(value => value + 1), selectDataset, selectDay, selectPlayer,

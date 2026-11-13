@@ -10,20 +10,20 @@ test('all list/scrape pages and the separate depth detail support direct links',
   assert.deepEqual(Object.fromEntries(Object.keys(query).map(key => [key, route.query[key]])), query);
   const detail = parseRoute(routeHref(paths.depthChartDetail, { teamSeasonId: 27, versionId: 45, seasonEndYear: '2027', team: 'BOS', state: 'saved', page: 3, pageSize: 50 }));
   assert.equal(detail.path, paths.depthChartDetail);
-  assert.deepEqual(detail.query, { seasonEndYear: '2027', team: 'BOS', state: 'saved', page: 3, pageSize: 50, teamSeasonId: 27, versionId: 45 });
+  assert.deepEqual(detail.query, { seasonEndYear: '2027', team: 'BOS', state: 'saved', depthReviewState: '', page: 3, pageSize: 50, teamSeasonId: 27, versionId: 45 });
   assert.equal(parseRoute(routeHref(paths.reviews, { reviewId: 71 })).query.reviewId, 71);
 });
 test('legacy depth detail links migrate without losing list return filters or the source version', () => {
   const migrated = parseRoute('#/list/depth-charts?teamSeasonId=27&versionId=45&seasonEndYear=2027&team=Boston+%26+Celtics&state=saved&page=3&pageSize=50');
   assert.equal(migrated.path, paths.depthChartDetail);
-  assert.deepEqual(migrated.query, { seasonEndYear: '2027', team: 'Boston & Celtics', state: 'saved', page: 3, pageSize: 50, teamSeasonId: 27, versionId: 45 });
+  assert.deepEqual(migrated.query, { seasonEndYear: '2027', team: 'Boston & Celtics', state: 'saved', depthReviewState: '', page: 3, pageSize: 50, teamSeasonId: 27, versionId: 45 });
   const canonical = routeHref(migrated.path, migrated.query);
   assert(canonical.startsWith('#/list/depth-charts/detail?'));
   assert.deepEqual(parseRoute(canonical), migrated);
   const listLink = routeHref(paths.depthCharts, migrated.query);
   assert.equal(parseRoute(listLink).path, paths.depthCharts);
   assert(!listLink.includes('teamSeasonId')); assert(!listLink.includes('versionId'));
-  assert.deepEqual(parseRoute(listLink).query, { seasonEndYear: '2027', team: 'Boston & Celtics', state: 'saved', page: 3, pageSize: 50 });
+  assert.deepEqual(parseRoute(listLink).query, { seasonEndYear: '2027', team: 'Boston & Celtics', state: 'saved', depthReviewState: '', page: 3, pageSize: 50 });
   assert.equal(parseRoute('#/list/depth-charts?teamSeasonId=invalid&versionId=45').path, paths.depthCharts);
 });
 test('invalid URL state and unknown page cannot trigger unbounded or malformed API reads', () => {

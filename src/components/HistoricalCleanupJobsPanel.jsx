@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import CardWorkspaceModal from './CardWorkspaceModal.jsx';
 import { integer, season } from '../format.js';
 import { historicalCleanupPhaseLabel, historicalCleanupProgress, historicalCleanupStatusLabel } from '../historicalCleanup.js';
 
@@ -5,6 +7,8 @@ const labels = { jobs: 'Üretim çalışması', datasets: 'Veri seti', days: 'Ma
 const timestamp = value => value ? new Date(value).toLocaleString('tr-TR') : '—';
 
 export default function HistoricalCleanupJobsPanel({ state, connected }) {
+  const [selectedId, setSelectedId] = useState(null);
+  const selected = state.jobs.find(job => job.cleanupId === selectedId);
   return <section className="panel historical-cleanup-jobs" aria-labelledby="historical-cleanup-jobs-title">
     <div className="section-heading"><div><h3 id="historical-cleanup-jobs-title">Kalıcı temizleme işleri</h3>
       <p className="muted small">İşler sunucuda saklanır. Sayfayı kapatmak temizlemeyi durdurmaz; ilerleme bu sayfa görünürken güncellenir.</p>
@@ -12,12 +16,19 @@ export default function HistoricalCleanupJobsPanel({ state, connected }) {
     {state.error && <p className="notice danger" role="alert">{state.error}</p>}
     {state.loading && !state.jobs.length && <p className="muted small" role="status">Temizleme işleri yükleniyor…</p>}
     {!state.loading && !state.error && !state.jobs.length && <p className="empty">Bu sezon seçimine ait temizleme işi bulunmuyor.</p>}
-    {state.jobs.map(job => {
-      const progress = historicalCleanupProgress(job);
-      const destructive = job.destructiveStartedAt != null || progress.deleted > 0;
-      const tone = job.status === 'succeeded' ? 'success' : job.status === 'failed' ? 'danger'
-        : ['paused', 'pause_requested', 'cancelled'].includes(job.status) ? 'warning' : 'neutral';
-      return <article className="historical-cleanup-panel" id={`historical-cleanup-${job.cleanupId}`} key={job.cleanupId}>
+    {state.jobs.length > 0 && <div className="table-scroll"><table className="games-table"><thead><tr><th>Kapsam</th><th>Durum</th><th>İlerleme</th><th>Oluşturulma</th><th></th></tr></thead><tbody>{state.jobs.map(job => { const progress = historicalCleanupProgress(job); return <tr key={job.cleanupId} id={`historical-cleanup-${job.cleanupId}`}><th scope="row">{job.datasetId == null ? `Çalışma #${job.jobId}` : `Veri seti #${job.datasetId}`}</th><td>{historicalCleanupStatusLabel(job.status)}</td><td>{integer(progress.deleted)} / {integer(progress.expected)}</td><td>{timestamp(job.createdAt)}</td><td><button type="button" className="small-button" aria-label={`${job.datasetId == null ? `Çalışma #${job.jobId}` : `Veri seti #${job.datasetId}`} temizleme detaylarını aç`} onClick={() => setSelectedId(job.cleanupId)}>Detay</button></td></tr>; })}</tbody></table></div>}
+    <CardWorkspaceModal open={Boolean(selected)} title="Kalıcı temizleme işi" id="historical-cleanup-modal" onClose={() => setSelectedId(null)}>
+      {selected && <CleanupDetail job={selected} state={state} connected={connected} />}
+    </CardWorkspaceModal>
+  </section>;
+}
+
+function CleanupDetail({ job, state, connected }) {
+  const progress = historicalCleanupProgress(job);
+  const destructive = job.destructiveStartedAt != null || progress.deleted > 0;
+  const tone = job.status === 'succeeded' ? 'success' : job.status === 'failed' ? 'danger'
+    : ['paused', 'pause_requested', 'cancelled'].includes(job.status) ? 'warning' : 'neutral';
+  return <article className="historical-cleanup-panel">
         <div className="section-heading"><div><h4>{job.datasetId == null ? `Çalışma #${job.jobId}` : `Veri seti #${job.datasetId}`} temizliği</h4>
           <p className="muted small">{season(job.seasonEndYear)} · Çalışmalar {job.jobIds.map(id => `#${id}`).join(', ')}</p>
         </div><span className={`badge ${tone}`}>{historicalCleanupStatusLabel(job.status)}</span></div>
@@ -50,6 +61,4 @@ export default function HistoricalCleanupJobsPanel({ state, connected }) {
           <div><dt>Son worker bildirimi</dt><dd>{timestamp(job.heartbeatAt)}</dd></div><div><dt>Tamamlanma</dt><dd>{timestamp(job.completedAt)}</dd></div></dl>
         <details className="historical-source-summary"><summary>Temizleme kimliği</summary><code>{job.cleanupId}</code></details>
       </article>;
-    })}
-  </section>;
 }

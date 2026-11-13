@@ -1,0 +1,16 @@
+.depth-workspace-filters, .depth-workspace-navigation { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: 1rem 0; }
+.depth-workspace-filters label, .depth-workspace-navigation label { display: grid; gap: .4rem; min-width: 150px; flex: 1; }
+.depth-workspace-filters input, .depth-workspace-filters select, .depth-workspace-navigation select { width: 100%; }
+.depth-review-progress { display: flex; justify-content: space-between; gap: 1rem; align-items: center; padding: 1rem; margin: 1rem 0; border: 1px solid var(--border, #dce3ec); border-radius: 8px; background: var(--surface-subtle, #f7f9fc); }
+.depth-review-progress p { margin: .4rem 0; }
+.depth-review-progress progress { display: block; width: min(100%, 340px); height: 8px; accent-color: #267b64; }
+.depth-review-controls { border-top: 1px solid var(--border, #dce3ec); margin-top: 1rem; padding-top: 1rem; }
+.depth-review-controls .section-heading { flex-wrap: wrap; }
+.depth-review-controls .section-heading .text-button { white-space: nowrap; }
+.depth-review-controls label { display: grid; gap: .4rem; margin: 1rem 0; }
+.depth-review-controls textarea { width: 100%; min-height: 65px; padding: .6rem; border: 1px solid var(--border, #dce3ec); border-radius: 6px; font: inherit; resize: vertical; }
+.depth-review-actions, .depth-workspace-stepper { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.depth-review-list td small { display: block; margin-top: .35rem; }
+.depth-history { margin: 1rem 0; padding: 1rem; border: 1px solid var(--border, #dce3ec); border-radius: 8px; }
+.depth-workspace-navigation select { max-width: 100%; }
+@media (max-width: 650px) { #depth-detail-title { scroll-margin-top: 60px; } .depth-review-progress { align-items: stretch; flex-direction: column; } .depth-workspace-filters label, .depth-workspace-navigation label { min-width: 100%; } .depth-review-actions button { flex: 1 1 140px; } }

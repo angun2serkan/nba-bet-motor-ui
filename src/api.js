@@ -1,3 +1,5 @@
+import { createReadCache } from './readCache.js';
+
 export class ApiError extends Error {
   constructor(message, status = 0, details = null) {
     super(message); this.name = 'ApiError'; this.status = status;
@@ -8,6 +10,14 @@ export class ApiError extends Error {
 
 export function createApi(baseUrl = '') {
   const base = baseUrl.replace(/\/+$/, '');
+  const depthCoverageCache = createReadCache({ ttlMs: 60000, maxEntries: 1 });
+  const depthReviewsCache = createReadCache();
+  const cardArchiveOptionsCache = createReadCache({ ttlMs: 30000, maxEntries: 1 });
+  const invalidateDepthReviews = teamSeasonId => depthReviewsCache.invalidate(value => !teamSeasonId || value.items.some(row => row.team.teamSeasonId === Number(teamSeasonId)));
+  async function depthMutation(path, options, teamSeasonId) {
+    try { return await request(path, options); }
+    finally { invalidateDepthReviews(teamSeasonId); }
+  }
   const halftimeGamePath = nbaGameId => `/api/halftime/games/${encodeURIComponent(nbaGameId)}`;
   const halftimeObservationPath = (nbaGameId, submissionId, expectedRecordedAtUtc) =>
     `${halftimeGamePath(nbaGameId)}/odds/${encodeURIComponent(submissionId)}?${new URLSearchParams({ expectedRecordedAtUtc })}`;
@@ -42,6 +52,10 @@ export function createApi(baseUrl = '') {
     return data;
   }
   return {
+    playerCardArchiveOptions: signal => cardArchiveOptionsCache.read('options', () => request('/api/player-cards/archive-options', { signal }), signal),
+    invalidatePlayerCardArchive: () => cardArchiveOptionsCache.invalidate(),
+    annualCardPublications: (filters = {}, signal) => request(`/api/player-cards/annual-publications?${new URLSearchParams(Object.entries({ seasonEndYear: filters.seasonEndYear, page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 }).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    dailyCardPublications: (filters = {}, signal) => request(`/api/player-cards/daily-publications?${new URLSearchParams(Object.entries({ targetSeasonEndYear: filters.targetSeasonEndYear, asOfDateExclusive: filters.asOfDateExclusive, page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 }).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     h2DataInventory: signal => request('/api/models/h2-minutes/data-inventory', { signal }),
     createH2DataInventory: (body, signal) => request('/api/models/h2-minutes/data-inventory', { method: 'POST', body: { idempotencyKey: body.idempotencyKey }, signal }),
     h2TestOptions: signal => request('/api/models/h2-minutes/options', { signal }),
@@ -127,7 +141,7 @@ export function createApi(baseUrl = '') {
     retryAnnualCards: (id, idempotencyKey) => request(`/api/player-cards/annual-jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: { idempotencyKey } }),
     annualCardBatches: (seasonEndYear, signal) => request(`/api/player-cards/annual-batches?${new URLSearchParams({ seasonEndYear, limit: 50 })}`, { signal }),
     annualCardBatchPlayers: (id, page, pageSize, signal) => request(`/api/player-cards/annual-batches/${encodeURIComponent(id)}/players?${new URLSearchParams({ page, pageSize })}`, { signal }),
-    annualCard: (id, signal) => request(`/api/player-cards/annual-cards/${encodeURIComponent(id)}`, { signal }),
+    annualCard: (id, signal, publicationId) => request(`/api/player-cards/annual-cards/${encodeURIComponent(id)}${publicationId != null ? `?${new URLSearchParams({ publicationId })}` : ''}`, { signal }),
     dailyCardOptions: signal => request('/api/player-cards/daily-options', { signal }),
     previewDailyCards: (filters, signal) => request(`/api/player-cards/daily-jobs/preview?${new URLSearchParams(filters)}`, { signal }),
     dailyCardJobs: signal => request('/api/player-cards/daily-jobs?limit=25', { signal }),
@@ -137,11 +151,13 @@ export function createApi(baseUrl = '') {
     retryDailyCards: (id, idempotencyKey) => request(`/api/player-cards/daily-jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', body: { idempotencyKey } }),
     dailyCardBatches: (filters, signal) => request(`/api/player-cards/daily-batches?${new URLSearchParams(Object.entries({ ...filters, limit: 50 }).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     dailyCardBatchPlayers: (id, page, pageSize, signal) => request(`/api/player-cards/daily-batches/${encodeURIComponent(id)}/players?${new URLSearchParams({ page, pageSize })}`, { signal }),
-    dailyCardState: (id, signal) => request(`/api/player-cards/daily-states/${encodeURIComponent(id)}`, { signal }),
+    dailyCardState: (id, signal, publicationId) => request(`/api/player-cards/daily-states/${encodeURIComponent(id)}${publicationId != null ? `?${new URLSearchParams({ publicationId })}` : ''}`, { signal }),
     players: (filters = {}, signal) => request(`/api/players?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     playerSeason: (playerId, seasonEndYear, filters = {}, signal) => request(`/api/players/${encodeURIComponent(playerId)}/seasons/${encodeURIComponent(seasonEndYear)}?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 10, ...(filters.teamSeasonId ? { teamSeasonId: filters.teamSeasonId } : {}) })}`, { signal }),
     teams: signal => request('/api/teams', { signal }),
     teamSeason: (franchiseId, seasonEndYear, filters = {}, signal) => request(`/api/teams/${encodeURIComponent(franchiseId)}/seasons/${encodeURIComponent(seasonEndYear)}?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 5 })}`, { signal }),
+    teamSeasonSummary: (franchiseId, seasonEndYear, signal) => request(`/api/teams/${encodeURIComponent(franchiseId)}/seasons/${encodeURIComponent(seasonEndYear)}/summary`, { signal }),
+    teamGames: (franchiseId, seasonEndYear, filters = {}, signal) => request(`/api/teams/${encodeURIComponent(franchiseId)}/seasons/${encodeURIComponent(seasonEndYear)}/games?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 5 })}`, { signal }),
     boxScores: (filters, signal) => request(`/api/box-scores?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     boxScoreFilterOptions: (filters = {}, signal) => request(`/api/box-scores/filter-options?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     reviewFilterOptions: (filters = {}, signal) => request(`/api/data-reviews/filter-options?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
@@ -166,20 +182,32 @@ export function createApi(baseUrl = '') {
     reopenReview: (id, version) => request(`/api/data-reviews/${encodeURIComponent(id)}/reopen`, { method: 'POST', body: { version } }),
     runs: signal => request('/api/scraping/runs?limit=10', { signal }),
     activeRun: signal => request('/api/scraping/active-run', { signal }),
-    depthCoverage: signal => request('/api/depth-charts/coverage', { signal }),
+    depthCoverage: signal => depthCoverageCache.read('coverage', () => request('/api/depth-charts/coverage', { signal }), signal),
+    invalidateDepthCoverage: () => { depthCoverageCache.invalidate(); depthReviewsCache.invalidate(); },
+    invalidateDepthReviews,
+    depthReviews: (seasonEndYear, signal) => depthReviewsCache.read(String(seasonEndYear || ''), () => request(`/api/depth-charts/reviews${seasonEndYear ? `?seasonEndYear=${encodeURIComponent(seasonEndYear)}` : ''}`, { signal }), signal),
+    depthReview: async (id, signal) => {
+      const value = await request(`/api/depth-charts/teams/${encodeURIComponent(id)}/review`, { signal });
+      depthReviewsCache.invalidate(data => data.items.some(row => row.team.teamSeasonId === Number(id)
+        && ['reviewId', 'currentSourceVersionId', 'layoutRevisionId', 'status'].some(key => row.review[key] !== value[key])));
+      return value;
+    },
+    saveDepthReview: (id, body, signal) => depthMutation(`/api/depth-charts/teams/${encodeURIComponent(id)}/review`, { method: 'PUT', body, signal }, id),
     depthCharts: (filters, signal) => request(`/api/depth-charts?${new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     depthChart: (id, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}`, { signal }),
     depthVersions: (id, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/versions`, { signal }),
     depthVersion: (id, versionId, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}`, { signal }),
     depthLayout: (id, signal) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/layout`, { signal }),
-    saveDepthLayout: (id, body) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/layout`, { method: 'PUT', body: {
+    saveDepthLayout: (id, body) => depthMutation(`/api/depth-charts/teams/${encodeURIComponent(id)}/layout`, { method: 'PUT', body: {
       expectedRevisionId: body.expectedRevisionId, expectedSourceVersionId: body.expectedSourceVersionId,
       baseSourceVersionId: body.baseSourceVersionId,
       placements: body.placements.map(({ cardId, playerId, positionCode, order }) => ({ cardId, playerId, positionCode, order })),
-    } }),
-    resetDepthLayout: (id, body) => request(`/api/depth-charts/teams/${encodeURIComponent(id)}/layout/reset`, { method: 'POST', body: {
+    } }, id),
+    resetDepthLayout: (id, body) => depthMutation(`/api/depth-charts/teams/${encodeURIComponent(id)}/layout/reset`, { method: 'POST', body: {
       expectedRevisionId: body.expectedRevisionId, expectedSourceVersionId: body.expectedSourceVersionId,
-    } }),
+    } }, id),
+    depthRunSummaries: (filters = {}, signal) => request(`/api/depth-charts/runs/summaries?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 })}`, { signal }),
+    depthRunStatus: (id, signal) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}/status`, { signal }),
     depthRuns: signal => request('/api/depth-charts/runs?limit=25', { signal }),
     depthIdentities: (id, signal) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}/identities`, { signal }),
     bindDepthIdentities: (id, teamId, body) => request(`/api/depth-charts/runs/${encodeURIComponent(id)}/teams/${encodeURIComponent(teamId)}/identities`, { method: 'POST', body }),

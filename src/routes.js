@@ -7,6 +7,9 @@ export const paths = {
   dailyCards: '/player-cards/daily',
   annualCards: '/player-cards/annual',
   historicalCards: '/player-cards/historical',
+  annualCardArchive: '/player-cards/archive/annual',
+  dailyCardArchive: '/player-cards/archive/daily',
+  historicalCardArchive: '/player-cards/archive/historical',
   halftimeOdds: '/halftime',
   h2MinutesModel: '/models/h2-minutes',
   h2ModelMethods: '/models/h2-minutes/methods',
@@ -22,6 +25,10 @@ const definitions = {
   [paths.players]: { seasonEndYear: '', search: '', teamSeasonId: null, page: 1, pageSize: 25 },
   [paths.dailyCards]: { seasonEndYear: '', fromDate: '', toDate: '', asOfDateExclusive: '', annualPublicationId: null, jobId: null, publicationId: null, stateId: null, page: 1, pageSize: 25 },
   [paths.annualCards]: { seasonEndYear: '', jobId: null, publicationId: null, cardId: null, page: 1, pageSize: 25 },
+  [paths.annualCardArchive]: { seasonEndYear: '', publicationId: null, cardId: null, publicationPage: 1, publicationPageSize: 25, page: 1, pageSize: 25 },
+  [paths.dailyCardArchive]: { seasonEndYear: '', asOfDateExclusive: '', publicationId: null, stateId: null, publicationPage: 1, publicationPageSize: 25, page: 1, pageSize: 25 },
+  [paths.historicalCardArchive]: { seasonEndYear: '', datasetId: null, datasetStatus: 'published', datasetPage: 1, datasetPageSize: 25, expectedManifestHash: '',
+    asOfDateExclusive: '', dayPage: 1, dayPageSize: 25, playerId: null, playerFilterId: null, playerPage: 1, playerPageSize: 25, cardHalf: 'H1', cardMode: 'perGame' },
   [paths.historicalCards]: { seasonEndYear: '', referencePublicationId: null, fromDate: '', toDate: '', referencePage: 1, page: 1, pageSize: 25,
     jobId: null, jobPage: 1, jobPageSize: 25, jobStatus: '',
     datasetId: null, datasetStatus: '', datasetPage: 1, datasetPageSize: 25, expectedManifestHash: '',
@@ -34,12 +41,12 @@ const definitions = {
   [paths.scrapeDepthCharts]: { runId: null },
   [paths.reviews]: { ...common, fromDate: '', toDate: '', status: '', reviewId: null, tab: '', importId: null, importStatus: '', importPage: 1, importPageSize: 25 },
   [paths.boxScores]: { ...common, fromDate: '', toDate: '', dataStatus: '', reviewStatus: '', provider: '', gameId: null, scopeNo: 0, sourceImportId: null },
-  [paths.depthCharts]: { ...common, state: '' },
-  [paths.depthChartDetail]: { ...common, state: '', teamSeasonId: null, versionId: null },
+  [paths.depthCharts]: { ...common, state: '', depthReviewState: '' },
+  [paths.depthChartDetail]: { ...common, state: '', depthReviewState: '', teamSeasonId: null, versionId: null },
 };
 const statuses = { status: ['pending', 'draft', 'approved'], dataStatus: ['available', 'partial', 'missing'], reviewStatus: ['none', 'pending', 'draft', 'approved'], state: ['saved', 'missing', 'failed'], provider: ['basketball_reference', 'nba'], tab: ['source-imports'], importStatus: ['pending_identity', 'conflict', 'published', 'matched'],
   jobStatus: ['queued', 'capturing', 'running', 'cancel_requested', 'prepared', 'succeeded', 'failed', 'partial', 'interrupted', 'cancelled'],
-  datasetStatus: ['building', 'published', 'failed', 'deleting'], cardHalf: ['H1', 'H2'], cardMode: ['total', 'perGame', 'weightedPerGame'] };
+  datasetStatus: ['building', 'published', 'failed', 'deleting'], depthReviewState: ['pending', 'needs_changes', 'reviewed'], cardHalf: ['H1', 'H2'], cardMode: ['total', 'perGame', 'weightedPerGame'] };
 function positive(value, fallback, max = Number.MAX_SAFE_INTEGER) {
   const parsed = Number(value);
   return /^\d+$/.test(String(value)) && Number.isSafeInteger(parsed) && parsed >= 1 && parsed <= max ? parsed : fallback;
@@ -49,12 +56,12 @@ export function normalizeQuery(path, values = {}, depth = 0) {
   return Object.fromEntries(Object.entries(defaults).map(([key, fallback]) => {
     const value = values[key];
     if (value == null || value === '') return [key, fallback];
-    if (['page', 'importPage', 'referencePage', 'jobPage', 'datasetPage', 'dayPage', 'playerPage'].includes(key)) return [key, positive(value, 1, 100000)];
-    if (['pageSize', 'importPageSize', 'jobPageSize', 'datasetPageSize', 'dayPageSize', 'playerPageSize'].includes(key)) {
+    if (['page', 'importPage', 'referencePage', 'jobPage', 'datasetPage', 'dayPage', 'playerPage', 'publicationPage'].includes(key)) return [key, positive(value, 1, 100000)];
+    if (['pageSize', 'importPageSize', 'jobPageSize', 'datasetPageSize', 'dayPageSize', 'playerPageSize', 'publicationPageSize'].includes(key)) {
       const sizes = path === paths.playerDetail ? [10, 25, 50] : [paths.teamDetail, paths.gameDetail].includes(path) ? [5, 10, 25] : [25, 50, 100];
       return [key, sizes.includes(Number(value)) ? Number(value) : fallback];
     }
-    if (key === 'seasonEndYear') return [key, positive(value, '', path === paths.historicalCards ? 9998 : 9999) >= 1947 ? String(Number(value)) : ''];
+    if (key === 'seasonEndYear') return [key, positive(value, '', [paths.historicalCards, paths.historicalCardArchive].includes(path) ? 9998 : 9999) >= 1947 ? String(Number(value)) : ''];
     if (key === 'scopeNo') return [key, Number(value) === 0 ? 0 : positive(value, 0, 99)];
     if (key === 'expectedManifestHash') return [key, /^[a-f0-9]{64}$/.test(value) ? value : ''];
     if (key === 'nbaGameId') return [key, typeof value === 'string' && /^\d{10}$/.test(value) ? value : null];

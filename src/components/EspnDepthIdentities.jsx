@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createEspnDepthBindings, espnDepthBindingRequest, espnDepthIdentityKey } from '../espnDepthIdentities.js';
 
-export default function EspnDepthIdentities({ api, run, blocked, retrying, onRetry }) {
+export default function EspnDepthIdentities({ api, run, blocked, retrying, onRetry, enabled = true, showEmpty = false }) {
   const [teams, setTeams] = useState([]);
   const [selected, setSelected] = useState(null);
   const [drafts, setDrafts] = useState({});
@@ -13,15 +13,15 @@ export default function EspnDepthIdentities({ api, run, blocked, retrying, onRet
   const activeRun = useRef(run.runId); activeRun.current = run.runId;
   useEffect(() => { setTeams([]); setSelected(null); setDrafts({}); setSaving(false); setMessage(''); }, [run.runId]);
   useEffect(() => {
-    if (run.provider !== 'espn' || run.status === 'running') return;
+    if (!enabled || run.provider !== 'espn' || run.status === 'running') return;
     const controller = new AbortController(); setLoading(true); setError('');
     api.depthIdentities(run.runId, controller.signal).then(data => {
       if (controller.signal.aborted) return;
       setTeams(data.teams); setSelected(previous => data.teams.some(team => team.teamSeasonId === previous) ? previous : data.teams.find(team => !team.report.isResolved)?.teamSeasonId || null);
     }).catch(cause => { if (cause.name !== 'AbortError') setError(cause.message); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [api, run.runId, run.provider, run.status, revision]);
-  if (run.provider !== 'espn' || run.status === 'running' || !teams.length && !loading && !error) return null;
+  }, [api, run.runId, run.provider, run.status, revision, enabled]);
+  if (run.provider !== 'espn' || run.status === 'running' || !showEmpty && !teams.length && !loading && !error) return null;
   const team = teams.find(item => item.teamSeasonId === selected);
   const draft = team ? drafts[selected] || createEspnDepthBindings(team) : null;
   const stale = team && (draft.expectedSnapshotId !== team.sourceSnapshotId || draft.expectedIdentityKey !== espnDepthIdentityKey(team));
@@ -43,6 +43,7 @@ export default function EspnDepthIdentities({ api, run, blocked, retrying, onRet
   return <section className="panel" aria-labelledby="espn-depth-identity-title">
     <div className="section-heading"><div><h2 id="espn-depth-identity-title">ESPN kimlik eşleştirmeleri</h2><p className="muted small">Oyuncu kimlikleri doğrulanmadan kaynak chart yayımlanmaz. Bir oyuncunun farklı pozisyonları aynı kimliği kullanır.</p></div><button className="text-button" disabled={loading || saving} onClick={() => setRevision(value => value + 1)}>Eşleştirmeleri yenile</button></div>
     {loading && <p role="status">Eşleştirmeler yükleniyor…</p>}{error && <p className="notice danger" role="alert">{error}</p>}{message && <p className="notice" role="status">{message}</p>}
+    {showEmpty && !loading && !error && teams.length === 0 && <p className="empty">Eşleştirme gerektiren oyuncu kaydı yok.</p>}
     {teams.length > 0 && <label className="depth-source-choice">Eşleştirilecek takım<select disabled={saving} value={selected || ''} onChange={event => { setSelected(Number(event.target.value)); setMessage(''); setError(''); }}><option value="">Takım seçin</option>{teams.map(item => <option key={item.teamSeasonId} value={item.teamSeasonId}>{item.teamName} · {item.report.isResolved ? 'Kimlikler hazır' : 'Eşleştirme gerekiyor'}</option>)}</select></label>}
     {team && <>
       {stale && <p className="notice warning" role="alert">Kaynak değişti. Eski seçimleriniz korunuyor; kaydedilemez. <button className="small-button" onClick={() => setDrafts(previous => ({ ...previous, [selected]: createEspnDepthBindings(team) }))}>Güncel kimlikleri yükle</button></p>}
