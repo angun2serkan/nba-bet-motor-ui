@@ -123,6 +123,9 @@ export default function H2MinutesModelPage({ api, connected, query, onQueryChang
     <H2DataInventory api={api} connected={connected} />
     <H2SnapshotWorkspace api={api} connected={connected} />
     <H2RoleWorkspace api={api} connected={connected} />
+    <H2RoleWorkspace api={api} connected={connected} step="R05" />
+    <H2RoleWorkspace api={api} connected={connected} step="R06" />
+    <H2RoleWorkspace api={api} connected={connected} step="R07" />
     <H2TestDefinitions api={api} connected={connected} query={query} onQueryChange={onQueryChange} />
 
     <dialog id="h2-checklist-dialog" className="h2-checklist-dialog" ref={dialog} aria-labelledby="h2-checklist-title" aria-describedby="h2-checklist-description" onClose={() => setOpen(false)} onClick={closeOnBackdrop} onKeyDown={keepFocusInDialog}>

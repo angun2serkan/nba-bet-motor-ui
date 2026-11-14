@@ -18,6 +18,13 @@ export function createApi(baseUrl = '') {
     try { return await request(path, options); }
     finally { invalidateDepthReviews(teamSeasonId); }
   }
+  const trendPath = '/api/models/h2-minutes/trend-analyses';
+  const foulPath = '/api/models/h2-minutes/foul-analyses';
+  const foulRunPath = id => foulPath + '/' + encodeURIComponent(id);
+  const deviationPath = '/api/models/h2-minutes/deviation-analyses';
+  const deviationRunPath = id => deviationPath + '/' + encodeURIComponent(id);
+  const trendRunPath = id => trendPath + '/' + encodeURIComponent(id);
+  const trendGamePath = (id, gameId) => trendRunPath(id) + '/games/' + encodeURIComponent(gameId);
   const rolePath = '/api/models/h2-minutes/role-analyses';
   const roleRunPath = id => rolePath + '/' + encodeURIComponent(id);
   const roleGamePath = (id, gameId) => roleRunPath(id) + '/games/' + encodeURIComponent(gameId);
@@ -73,6 +80,27 @@ export function createApi(baseUrl = '') {
     }), { signal }),
     h2RoleGame: (id, gameId, signal) => request(roleGamePath(id, gameId), { signal }),
     h2RolePlayer: (id, gameId, playerId, signal) => request(roleGamePath(id, gameId) + '/players/' + encodeURIComponent(playerId), { signal }),
+    latestH2Foul: signal => request(foulPath + '/latest', { signal }),
+    h2Foul: (id, signal) => request(foulRunPath(id), { signal }),
+    createH2Foul: ({ h1BandMinutes, idempotencyKey }, signal) => request(foulPath,
+      { method: 'POST', body: { h1BandMinutes, idempotencyKey }, signal }),
+    cancelH2Foul: (id, signal) => request(foulRunPath(id) + '/cancel', { method: 'POST', signal }),
+    latestH2Deviation: signal => request(deviationPath + '/latest', { signal }),
+    h2Deviation: (id, signal) => request(deviationRunPath(id), { signal }),
+    createH2Deviation: ({ historyWindow, minGames, idempotencyKey }, signal) => request(deviationPath,
+      { method: 'POST', body: { historyWindow, minGames, idempotencyKey }, signal }),
+    cancelH2Deviation: (id, signal) => request(deviationRunPath(id) + '/cancel', { method: 'POST', signal }),
+    latestH2Trend: signal => request(trendPath + '/latest', { signal }),
+    h2Trend: (id, signal) => request(trendRunPath(id), { signal }),
+    createH2Trend: ({ toleranceSeconds, minGames, peerWeight, idempotencyKey }, signal) => request(trendPath,
+      { method: 'POST', body: { toleranceSeconds, minGames, peerWeight, idempotencyKey }, signal }),
+    cancelH2Trend: (id, signal) => request(trendRunPath(id) + '/cancel', { method: 'POST', signal }),
+    h2TrendTeams: (id, year, signal) => request(trendRunPath(id) + '/teams?' + new URLSearchParams({ seasonEndYear: year }), { signal }),
+    h2TrendGames: (id, { seasonEndYear, teamSeasonId, page, pageSize }, signal) => request(trendRunPath(id) + '/games?' + new URLSearchParams({
+      seasonEndYear, ...(teamSeasonId ? { teamSeasonId } : {}), page, pageSize,
+    }), { signal }),
+    h2TrendGame: (id, gameId, signal) => request(trendGamePath(id, gameId), { signal }),
+    h2TrendPlayer: (id, gameId, playerId, signal) => request(trendGamePath(id, gameId) + '/players/' + encodeURIComponent(playerId), { signal }),
     latestH2Snapshot: signal => request(`${snapshotsPath}/latest`, { signal }),
     h2Snapshot: (id, signal) => request(snapshotPath(id), { signal }),
     createH2Snapshot: ({ scope, gameId, idempotencyKey }, signal) => request(snapshotsPath, { method: 'POST',

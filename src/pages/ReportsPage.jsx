@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react';
 import Pagination from '../components/Pagination.jsx';
 import { H2ProtocolDetails, H2StudyModal } from '../components/H2StudyShared.jsx';
+import H2FoulReport from '../components/H2FoulReport.jsx';
+import { foulType } from '../h2Fouls.js';
+import H2DeviationReport from '../components/H2DeviationReport.jsx';
+import { deviationType, marginType } from '../h2Deviations.js';
+import H2TrendReport from '../components/H2TrendReport.jsx';
 import H2RoleReport from '../components/H2RoleReport.jsx';
 import H2SnapshotReport from '../components/H2SnapshotReport.jsx';
 import { H2DataInventoryDetails } from '../components/H2DataInventory.jsx';
@@ -25,6 +30,9 @@ function ReportMetrics({ metrics }) {
 }
 
 function ReportDetail({ value, api }) {
+  if (value.reportType === foulType) return <H2FoulReport key={value.id} value={value} />;
+  if ([deviationType, marginType].includes(value.reportType)) return <H2DeviationReport key={value.id} value={value} />;
+  if (value.reportType === 'trend_analysis') return <H2TrendReport value={value} api={api} />;
   if (value.reportType === 'role_analysis') return <H2RoleReport value={value} api={api} />;
   if (value.reportType === 'halftime_snapshot') return <H2SnapshotReport value={value} api={api} />;
   if (value.reportType === 'data_inventory') return <H2DataInventoryDetails key={value.id} value={value} />;

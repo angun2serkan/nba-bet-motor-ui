@@ -1,15 +1,13 @@
 import H2RosterScope from './H2RosterScope.jsx';
-import { useCallback, useState } from 'react';
-import { date, integer, percent } from '../format.js';
-import { h2SeasonLabel, validH2Page } from '../h2TestDefinitions.js';
+import { useState } from 'react';
+import { integer, percent } from '../format.js';
+import { h2SeasonLabel } from '../h2TestDefinitions.js';
 import { contextLabels, leaderLabel, roleBand, roleLabel, roleOrder, roleTime, supportLabel } from '../h2Roles.js';
 import { paths, routeHref } from '../routes.js';
-import H2ArchiveRead from './H2ArchiveRead.jsx';
+import H2AnalysisBrowser from './H2AnalysisBrowser.jsx';
 import H2RolePlayer from './H2RolePlayer.jsx';
-import Pagination from './Pagination.jsx';
 import './h2Role.css';
 
-const gameTitle = game => [game.awayTeam, game.homeTeam].filter(Boolean).join(' – ') || 'Maç #' + game.gameId;
 const coverage = (good, total) => total > 0 ? percent(good / total) : '—';
 
 function GroupCoverage({ rows, name, title }) {
@@ -70,44 +68,10 @@ function SeasonCoverage({ season }) {
   </div>;
 }
 
-function RoleBrowser({ api, report }) {
-  const [year, setYear] = useState(report.seasons[0].seasonEndYear), [team, setTeam] = useState('');
-  const [page, setPage] = useState(1), [size, setSize] = useState(25);
-  const [game, setGame] = useState(null), [player, setPlayer] = useState(null);
-  const season = report.seasons.find(s => s.seasonEndYear === year);
-  const loadTeams = useCallback(async signal => {
-    const result = await api.h2RoleTeams(report.id, year, signal);
-    if (!Array.isArray(result) || !result.every(t => Number.isSafeInteger(t.teamSeasonId) && (t.teamName == null || typeof t.teamName === 'string'))) throw new Error('Takım listesi okunamadı.');
-    return result;
-  }, [api, report.id, year]);
-  const loadGames = useCallback(async signal => {
-    const result = await api.h2RoleGames(report.id, { seasonEndYear: year, teamSeasonId: team, page, pageSize: size }, signal);
-    if (!validH2Page(result,page,size,g => g.seasonEndYear === year && Number.isSafeInteger(g.gameId))) throw new Error('Maç listesi seçilen sezon veya sayfayla eşleşmiyor.');
-    return result;
-  }, [api, report.id, year, team, page, size]);
-  const loadGame = useCallback(async signal => {
-    const result = await api.h2RoleGame(report.id, game.gameId, signal);
-    if (result?.gameId !== game.gameId || result.seasonEndYear !== year || !Array.isArray(result.teams) || !Array.isArray(result.players)) throw new Error('Maç detayı seçilen maçla eşleşmiyor.');
-    return result;
-  }, [api, report.id, game, year]);
-  const loadPlayer = useCallback(async signal => {
-    const result = await api.h2RolePlayer(report.id, game.gameId, player.playerId, signal);
-    if (result?.gameId !== game.gameId || result?.player?.playerId !== player.playerId || result.seasonEndYear !== year ||
-      result.toleranceSeconds !== report.toleranceSeconds || result.minGames !== report.minGames ||
-      !Array.isArray(result.windows) || !Array.isArray(result.points) || result.points.some(p => p.gameDate >= result.gameDate))
-      throw new Error('Oyuncu detayı, maç günü veya analiz ayarlarıyla eşleşmiyor.');
-    return result;
-  }, [api, report, game, player, year]);
-  if (player) return <section className="h2-snapshot-drill"><div className="h2-snapshot-bar"><div><h4>{player.playerName}</h4><p className="form-help">{date(game.gameDate)} · {gameTitle(game)}</p></div><button className="secondary-button" onClick={() => setPlayer(null)}>Oyuncu listesine dön</button></div>
-    <H2ArchiveRead load={loadPlayer}>{value => <H2RolePlayer value={value} />}</H2ArchiveRead></section>;
-  if (game) return <section className="h2-snapshot-drill"><div className="h2-snapshot-bar"><div><h4>{gameTitle(game)}</h4><p className="form-help">{date(game.gameDate)} · maç #{game.gameId}</p></div><button className="secondary-button" onClick={() => setGame(null)}>Maç listesine dön</button></div>
-    <H2ArchiveRead load={loadGame}>{data => <Roster data={data} selectedTeam={team} onPlayer={setPlayer} />}</H2ArchiveRead></section>;
-  return <section className="h2-snapshot-drill"><div className="h2-role-fields"><label>Analiz sezonu<select aria-label="Analiz sezonu" value={year} onChange={e => { setYear(Number(e.target.value)); setTeam(''); setPage(1); }}>{report.seasons.map(s => <option key={s.seasonEndYear} value={s.seasonEndYear}>{h2SeasonLabel(s.seasonEndYear)}</option>)}</select></label>
-    <H2ArchiveRead load={loadTeams}>{teams => <label>Takım<select aria-label="Takım" value={team} onChange={e => { setTeam(e.target.value); setPage(1); }}><option value="">Tüm takımlar</option>{teams.map(t => <option key={t.teamSeasonId} value={t.teamSeasonId}>{t.teamName || 'Takım #' + t.teamSeasonId}</option>)}</select></label>}</H2ArchiveRead>
-  </div><SeasonCoverage key={year} season={season} />
-    <H2ArchiveRead load={loadGames}>{result => result.items.length ? <><div className="table-scroll"><table className="games-table" aria-label="R04 maç listesi"><thead><tr><th>Maç günü</th><th>Karşılaşma</th><th></th></tr></thead><tbody>{result.items.map(g => <tr key={g.gameId}><td>{date(g.gameDate)}</td><th scope="row">{gameTitle(g)}</th>
-      <td><button className="small-button" aria-label={'Maç #' + g.gameId + ' süre analizini aç'} onClick={() => setGame(g)}>Süreleri incele</button></td></tr>)}</tbody></table></div>
-      <Pagination data={result} onPage={setPage} onPageSize={v => { setSize(v); setPage(1); }} /></> : <p className="empty">Bu seçimde maç yok.</p>}</H2ArchiveRead></section>;
+function validPlayer(result, game, player, report, year) {
+  return result?.gameId === game.gameId && result?.player?.playerId === player.playerId && result.seasonEndYear === year
+    && result.toleranceSeconds === report.toleranceSeconds && result.minGames === report.minGames
+    && Array.isArray(result.windows) && Array.isArray(result.points) && result.points.every(p => p.gameDate < result.gameDate);
 }
 
 export default function H2RoleReport({ value, api }) {
@@ -126,6 +90,6 @@ export default function H2RoleReport({ value, api }) {
       <dl className="h2-study-definition"><div><dt>Sürüm</dt><dd>{value.version}</dd></div><div><dt>Kaynak girdi hash’i</dt><dd><code>{value.sourceInputHash}</code></dd></div><div><dt>Kaynak hedef hash’i</dt><dd><code>{value.sourceTargetHash}</code></dd></div></dl>
       {value.notes.length > 0 && <ul>{value.notes.map((note,i) => <li key={i}>{note}</li>)}</ul>}</details>
     <button className="secondary-button" type="button" aria-expanded={browse} onClick={() => setBrowse(!browse)}>{browse ? 'Maç ve oyuncu analizlerini kapat' : 'Maç ve oyuncu analizlerini aç'}</button>
-    {browse && <RoleBrowser key={value.id} api={api} report={value} />}
+    {browse && <H2AnalysisBrowser key={value.id} api={api} report={value} Roster={Roster} Player={H2RolePlayer} SeasonDetails={SeasonCoverage} validatePlayer={validPlayer} />}
   </section>;
 }

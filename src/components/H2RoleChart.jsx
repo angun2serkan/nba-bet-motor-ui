@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { date } from '../format.js';
 import { leaderLabel, roleLabel, roleTime } from '../h2Roles.js';
 
-function HistoryTimeline({ points }) {
+export function HistoryTimeline({ points, markStints = false }) {
   const id = useId();
   const left = 53, top = 15, right = 539, bottom = 205;
   const x = i => left + i / Math.max(points.length - 1, 1) * (right - left);
@@ -16,16 +16,21 @@ function HistoryTimeline({ points }) {
     <text x={left} y={bottom+20}>{date(points[0].gameDate)}</text>
     {points.length > 1 && <text x={right} y={bottom+20} textAnchor="end">{date(points.at(-1).gameDate)}</text>}
     <text x="293" y="249" textAnchor="middle">Aday olduğu maçlar, eskiden yeniye</text>
+    {markStints && points.map((p,i) => i > 0 && p.teamSeasonId !== points[i-1].teamSeasonId && <g key={p.gameId}>
+      <line x1={x(i)} x2={x(i)} y1={top} y2={bottom} stroke="#6d526c" strokeDasharray="4 3" />
+      <title>{date(p.gameDate)} · {p.teamName} takımındaki ilk aday maç</title></g>)}
+    {markStints && points.map((p,i) => p.context === 'absent' && <g key={p.gameId}>
+      <circle cx={x(i)} cy={bottom+5} r="2.7" fill="#6d526c"><title>{date(p.gameDate)} · Önünde {p.missingAhead} oyuncu eksik</title></circle></g>)}
     {['h1Seconds','h2Seconds'].map((key,half) => {
       const color = half === 0 ? '#476d91' : '#ac481c';
       return <g key={key}>{points.map((p,i) => {
         if (!Number.isFinite(p[key])) return null;
-        return <g key={p.gameId}>{i > 0 && Number.isFinite(points[i-1][key]) &&
+        return <g key={p.gameId}>{i > 0 && (!markStints || p.teamSeasonId === points[i-1].teamSeasonId) && Number.isFinite(points[i-1][key]) &&
           <line x1={x(i-1)} x2={x(i)} y1={y(points[i-1][key])} y2={y(p[key])} stroke={color} strokeWidth="1.25" />}
-          <circle cx={x(i)} cy={y(p[key])} r="2.8" fill={color}><title>{date(p.gameDate)} · H{half+1} {roleTime(p[key])}</title></circle></g>;
+          <circle cx={x(i)} cy={y(p[key])} r="2.8" fill={color}><title>{date(p.gameDate)} · {p.teamName} · H{half+1} {roleTime(p[key])}</title></circle></g>;
       })}</g>;
     })}
-  </svg><p className="form-help"><span className="role-dot" /> H1 <span className="role-dot similar" /> H2</p></>;
+  </svg><p className="form-help"><span className="role-dot" /> H1 <span className="role-dot similar" /> H2 {markStints && <span> · Mor nokta, pozisyonda önündeki en az bir oyuncunun eksik olduğu maçı gösterir.</span>}</p></>;
 }
 
 export default function H2RoleChart({ points, h1, tolerance, second }) {

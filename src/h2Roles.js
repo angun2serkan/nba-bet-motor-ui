@@ -37,11 +37,13 @@ function validSeason(s) {
     && ['teams','maxAbsoluteDeltaSeconds',...amounts].every(key => isCount(o[key]));
 }
 
-export function validRoleReport(value, id) {
-  return value && uuid(value.id) && (!id || value.id === id) && uuid(value.sourceRunId)
-    && value.reportType === 'role_analysis' && value.version === 'h2-role-analysis-v1' && value.status === 'completed'
+export function validAnalysisSource(value, id) {
+  return value && uuid(value.id) && (!id || value.id === id) && uuid(value.sourceRunId) && value.status === 'completed'
     && typeof value.title === 'string' && typeof value.purpose === 'string' && digest(value.sourceInputHash) && digest(value.sourceTargetHash)
-    && validSettings(value)
+    && validSettings(value);
+}
+export function validRoleReport(value, id) {
+  return validAnalysisSource(value, id) && value.reportType === 'role_analysis' && value.version === 'h2-role-analysis-v1'
     && Array.isArray(value.seasons) && value.seasons.length === 4 && [2023,2024,2025,2026].every(y => value.seasons.some(s => s?.seasonEndYear === y))
     && value.seasons.every(validSeason) && Array.isArray(value.notes) && value.notes.every(note => typeof note === 'string');
 }

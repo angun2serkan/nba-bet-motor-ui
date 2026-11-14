@@ -1,3 +1,6 @@
+import { validFoulReport, foulType } from './h2Fouls.js';
+import { deviationType, marginType, validDeviationReport } from './h2Deviations.js';
+import { validTrendReport } from './h2Trends.js';
 import { validRoleReport } from './h2Roles.js';
 import { validSnapshotReport } from './h2Snapshots.js';
 
@@ -43,6 +46,9 @@ export function validH2Options(value) {
 }
 
 export function validH2Report(value, id) {
+  if (value?.reportType === foulType) return validFoulReport(value,id);
+  if ([deviationType, marginType].includes(value?.reportType)) return validDeviationReport(value,id);
+  if (value?.reportType === 'trend_analysis') return validTrendReport(value, id);
   if (value?.reportType === 'role_analysis') return validRoleReport(value, id);
   if (value?.reportType === 'halftime_snapshot') return validSnapshotReport(value) && value.id === id;
   if (value?.reportType === 'data_inventory') return validH2DataInventory(value) && value.id === id;
