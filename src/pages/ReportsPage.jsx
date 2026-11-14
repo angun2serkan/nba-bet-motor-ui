@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import Pagination from '../components/Pagination.jsx';
 import { H2ProtocolDetails, H2StudyModal } from '../components/H2StudyShared.jsx';
+import H2RoleReport from '../components/H2RoleReport.jsx';
+import H2SnapshotReport from '../components/H2SnapshotReport.jsx';
 import { H2DataInventoryDetails } from '../components/H2DataInventory.jsx';
 import { h2CardWindowLabel, h2Metric, h2ModelNames, h2SeasonLabel, h2Timestamp, h2Uuid, validH2Page, validH2Report } from '../h2TestDefinitions.js';
 import './h2MinutesModel.css';
@@ -22,7 +24,9 @@ function ReportMetrics({ metrics }) {
     <p className="form-help">MAE ortalama mutlak hatadır. RMSE büyük hataları daha fazla öne çıkarır. İmzalı hata tahmin − gerçekleşen olarak hesaplanır; pozitif değer fazla süre tahminidir. — henüz bulunmayan ölçümdür.</p></>;
 }
 
-function ReportDetail({ value }) {
+function ReportDetail({ value, api }) {
+  if (value.reportType === 'role_analysis') return <H2RoleReport value={value} api={api} />;
+  if (value.reportType === 'halftime_snapshot') return <H2SnapshotReport value={value} api={api} />;
   if (value.reportType === 'data_inventory') return <H2DataInventoryDetails key={value.id} value={value} />;
   return <>
     <h3>Ne test edildi?</h3><p className="h2-study-purpose">{value.purpose}</p>
@@ -74,18 +78,18 @@ export default function ReportsPage({ api, connected, query, onQueryChange }) {
   }, [api, connected, query.reportId, detailRevision]);
 
   return <section className="panel h2-reports-page" aria-labelledby="h2-reports-title">
-    <div className="section-heading"><div><p className="eyebrow">ARAŞTIRMA VE MODEL ÇALIŞMALARI</p><h2 id="h2-reports-title">Reports</h2><p className="muted small">Veri envanterlerini ve tamamlanan testlerin sonuçlarını rapor detaylarından incele.</p></div><button className="secondary-button" disabled={!connected || loading} onClick={() => setRevision(value => value + 1)}>Listeyi yenile</button></div>
+    <div className="section-heading"><div><p className="eyebrow">ARAŞTIRMA VE MODEL ÇALIŞMALARI</p><h2 id="h2-reports-title">Reports</h2><p className="muted small">Veri envanterlerini, devre kayıtlarını, oyuncu süre analizlerini ve test sonuçlarını incele.</p></div><button className="secondary-button" disabled={!connected || loading} onClick={() => setRevision(value => value + 1)}>Listeyi yenile</button></div>
     {!connected && <p className="notice warning">Raporları görüntülemek için backend bağlantısı gerekli.</p>}
     {listError && <p className="notice danger" role="alert">{listError}</p>}
     {loading && <p className="muted small" role="status">Raporlar yükleniyor…</p>}
-    {connected && !listError && currentList?.items.length === 0 && <p className="empty">Henüz rapor yok. R02’den veri envanteri oluşturulduğunda veya bir test tamamlandığında raporu burada listelenir. Test tanımı kaydetmek sonuç raporu oluşturmaz.</p>}
+    {connected && !listError && currentList?.items.length === 0 && <p className="empty">Henüz yayımlanmış araştırma raporu yok.</p>}
     {connected && !listError && currentList?.items.length > 0 && <>
       <ul className="h2-reports-list" aria-label="Araştırma raporları">{currentList.items.map(value => <li key={value.id}><span>{value.title}</span><button className="secondary-button" aria-haspopup="dialog" aria-label={`Detayları göster: ${value.title}`} onClick={() => onQueryChange({ reportId: value.id })}>Detayları göster</button></li>)}</ul>
       <Pagination data={currentList} loading={loading} onPage={page => onQueryChange({ page })} onPageSize={pageSize => onQueryChange({ pageSize, page: 1 })} />
     </>}
     <H2StudyModal open={Boolean(query.reportId)} title={detail?.id === query.reportId ? detail.title : 'Rapor detayları'} id="h2-report-dialog" onClose={() => onQueryChange({ reportId: null })}>
       {!connected ? <p className="notice warning">Rapor detayları için backend bağlantısı gerekli.</p> : detailError ? <p className="notice danger" role="alert">{detailError} <button className="text-button" onClick={() => setDetailRevision(value => value + 1)}>Yeniden dene</button></p>
-        : detail?.id === query.reportId ? <ReportDetail value={detail} /> : <p className="empty" role="status">Rapor detayları yükleniyor…</p>}
+        : detail?.id === query.reportId ? <ReportDetail value={detail} api={api} /> : <p className="empty" role="status">Rapor detayları yükleniyor…</p>}
     </H2StudyModal>
   </section>;
 }

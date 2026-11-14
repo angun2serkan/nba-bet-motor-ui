@@ -1,0 +1,24 @@
+.h2-role-fields { display:flex; flex-wrap:wrap; align-items:end; gap:12px 18px; }
+.h2-role-fields label,.h2-role-filter { display:grid; gap:5px; font-weight:600; font-size:13px; }
+.h2-role-fields input { width:8rem; }
+.h2-role-report small { display:block; color:#54677a; font-size:11px; }
+.h2-role-report h4 { margin:16px 0 8px; }
+.h2-role-report .h2-role-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr)); gap:8px; margin:12px 0; }
+.h2-role-metrics > div { background:#f4f7fa; border:1px solid #dde5ed; border-radius:8px; padding:12px; min-width:0; }
+.h2-role-metrics span { display:block; font-size:12px; color:#425568; }
+.h2-role-metrics strong { display:block; font-size:21px; margin:4px 0; color:#203448; }
+.h2-role-metrics .role-expectation { background:#fff4e9; border-color:#ecc5a6; }
+.h2-role-chart svg { width:100%; max-width:580px; display:block; font-family:inherit; font-size:12px; fill:#334b61; }
+.h2-role-chart .role-grid { stroke:#d9dfe7; stroke-width:.8; }
+.role-dot { display:inline-block; width:9px; height:9px; border-radius:50%; background:#63809c; margin:0 3px 0 10px; }
+.role-dot.similar { background:#b44714; margin-left:0; }
+.h2-role-filter { width:fit-content; max-width:100%; margin:10px 0; }
+.h2-role-evidence { max-height:24rem; overflow:auto; }
+.h2-role-season-coverage { margin:8px 0; }
+@media(max-width:550px){ .h2-role-fields label,.h2-role-fields select { max-width:100%; } .h2-role-report .table-scroll { max-width:100%; } }
+
+.h2-role-chartswitch { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.h2-role-chartswitch button[aria-pressed=true] { background:#763915; color:white; border-color:#763915; }
+
+.h2-role-chart svg [role=button] { cursor:pointer; }
+.h2-role-point { max-width:580px; padding:9px 12px; background:#f4f7fa; border-radius:6px; font-size:13px; }

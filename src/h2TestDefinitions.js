@@ -1,3 +1,6 @@
+import { validRoleReport } from './h2Roles.js';
+import { validSnapshotReport } from './h2Snapshots.js';
+
 export const h2ModelNames = { ridge: 'Ridge', random_forest: 'Random Forest', catboost: 'CatBoost', ebm: 'EBM' };
 export const h2CardWindowLabel = value => Number(value) === 0 ? 'Sezon içi' : `Son ${value} maç`;
 export const h2SeasonLabel = value => `${Number(value) - 1}–${value}`;
@@ -40,6 +43,8 @@ export function validH2Options(value) {
 }
 
 export function validH2Report(value, id) {
+  if (value?.reportType === 'role_analysis') return validRoleReport(value, id);
+  if (value?.reportType === 'halftime_snapshot') return validSnapshotReport(value) && value.id === id;
   if (value?.reportType === 'data_inventory') return validH2DataInventory(value) && value.id === id;
   if (value?.reportType != null) return false;
   return Boolean(value && value.id === id && typeof value.title === 'string' && typeof value.purpose === 'string'

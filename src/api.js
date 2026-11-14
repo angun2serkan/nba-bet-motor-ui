@@ -18,6 +18,12 @@ export function createApi(baseUrl = '') {
     try { return await request(path, options); }
     finally { invalidateDepthReviews(teamSeasonId); }
   }
+  const rolePath = '/api/models/h2-minutes/role-analyses';
+  const roleRunPath = id => rolePath + '/' + encodeURIComponent(id);
+  const roleGamePath = (id, gameId) => roleRunPath(id) + '/games/' + encodeURIComponent(gameId);
+  const snapshotsPath = '/api/models/h2-minutes/snapshots';
+  const snapshotPath = id => `${snapshotsPath}/${encodeURIComponent(id)}`;
+  const snapshotGamePath = (id, gameId) => `${snapshotPath(id)}/games/${encodeURIComponent(gameId)}`;
   const halftimeGamePath = nbaGameId => `/api/halftime/games/${encodeURIComponent(nbaGameId)}`;
   const halftimeObservationPath = (nbaGameId, submissionId, expectedRecordedAtUtc) =>
     `${halftimeGamePath(nbaGameId)}/odds/${encodeURIComponent(submissionId)}?${new URLSearchParams({ expectedRecordedAtUtc })}`;
@@ -56,6 +62,27 @@ export function createApi(baseUrl = '') {
     invalidatePlayerCardArchive: () => cardArchiveOptionsCache.invalidate(),
     annualCardPublications: (filters = {}, signal) => request(`/api/player-cards/annual-publications?${new URLSearchParams(Object.entries({ seasonEndYear: filters.seasonEndYear, page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 }).filter(([, value]) => value !== '' && value != null))}`, { signal }),
     dailyCardPublications: (filters = {}, signal) => request(`/api/player-cards/daily-publications?${new URLSearchParams(Object.entries({ targetSeasonEndYear: filters.targetSeasonEndYear, asOfDateExclusive: filters.asOfDateExclusive, page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 }).filter(([, value]) => value !== '' && value != null))}`, { signal }),
+    latestH2Role: signal => request(rolePath + '/latest', { signal }),
+    h2Role: (id, signal) => request(roleRunPath(id), { signal }),
+    createH2Role: ({ toleranceSeconds, minGames, idempotencyKey }, signal) => request(rolePath,
+      { method: 'POST', body: { toleranceSeconds, minGames, idempotencyKey }, signal }),
+    cancelH2Role: (id, signal) => request(roleRunPath(id) + '/cancel', { method: 'POST', signal }),
+    h2RoleTeams: (id, year, signal) => request(roleRunPath(id) + '/teams?' + new URLSearchParams({ seasonEndYear: year }), { signal }),
+    h2RoleGames: (id, { seasonEndYear, teamSeasonId, page, pageSize }, signal) => request(roleRunPath(id) + '/games?' + new URLSearchParams({
+      seasonEndYear, ...(teamSeasonId ? { teamSeasonId } : {}), page, pageSize,
+    }), { signal }),
+    h2RoleGame: (id, gameId, signal) => request(roleGamePath(id, gameId), { signal }),
+    h2RolePlayer: (id, gameId, playerId, signal) => request(roleGamePath(id, gameId) + '/players/' + encodeURIComponent(playerId), { signal }),
+    latestH2Snapshot: signal => request(`${snapshotsPath}/latest`, { signal }),
+    h2Snapshot: (id, signal) => request(snapshotPath(id), { signal }),
+    createH2Snapshot: ({ scope, gameId, idempotencyKey }, signal) => request(snapshotsPath, { method: 'POST',
+      body: { scope, ...(scope === 'single_game' ? { gameId } : {}), idempotencyKey }, signal }),
+    cancelH2Snapshot: (id, signal) => request(`${snapshotPath(id)}/cancel`, { method: 'POST', signal }),
+    h2SnapshotGames: (id, { seasonEndYear, page, pageSize }, signal) => request(`${snapshotPath(id)}/games?${new URLSearchParams({
+      ...(seasonEndYear ? { seasonEndYear } : {}), page, pageSize,
+    })}`, { signal }),
+    h2SnapshotGame: (id, gameId, signal) => request(snapshotGamePath(id, gameId), { signal }),
+    h2SnapshotPlayer: (id, gameId, playerId, signal) => request(`${snapshotGamePath(id, gameId)}/players/${encodeURIComponent(playerId)}`, { signal }),
     h2DataInventory: signal => request('/api/models/h2-minutes/data-inventory', { signal }),
     createH2DataInventory: (body, signal) => request('/api/models/h2-minutes/data-inventory', { method: 'POST', body: { idempotencyKey: body.idempotencyKey }, signal }),
     h2TestOptions: signal => request('/api/models/h2-minutes/options', { signal }),

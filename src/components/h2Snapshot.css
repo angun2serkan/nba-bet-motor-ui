@@ -1,0 +1,25 @@
+.h2-snapshot-form { min-width: 0; margin: 18px 0 8px; padding: 14px; border: 1px solid #dfe5ed; border-radius: 8px; }
+.h2-snapshot-form legend, .h2-snapshot-report h4, .h2-snapshot-job h4 { font-size: 14px; font-weight: 650; }
+.h2-snapshot-radios, .h2-snapshot-fields, .h2-snapshot-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.h2-snapshot-radios label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.h2-snapshot-radios input { width: 17px; height: 17px; margin: 0; }
+.h2-snapshot-fields { align-items: end; margin-top: 14px; }
+.h2-snapshot-fields label, .h2-snapshot-bar label { display: grid; gap: 5px; min-width: 0; }
+.h2-snapshot-fields select, .h2-snapshot-fields input { max-width: 100%; }
+.h2-snapshot-job { margin-top: 18px; border-top: 1px solid #e5e9ef; padding-top: 16px; }
+.h2-snapshot-job progress { display: block; width: min(100%, 500px); margin: 9px 0; accent-color: #bf5020; }
+.h2-snapshot-job a, .h2-snapshot-player a { color: #98421d; }
+.h2-snapshot-job > h4, .h2-snapshot-bar h4, .h2-snapshot-report > p:first-child, .h2-snapshot-player section > h4:first-child { margin-top: 0; }
+.h2-snapshot-report { min-width: 0; }
+.h2-snapshot-report .table-scroll, .h2-snapshot-player .table-scroll { width: 100%; max-width: 100%; }
+.h2-snapshot-report table th, .h2-snapshot-report table td { text-align: left; }
+.h2-snapshot-report table th[scope='row'] { font-weight: 600; }
+.h2-snapshot-report details { margin: 12px 0; }
+.h2-snapshot-report summary { font-weight: 600; cursor: pointer; }
+.h2-snapshot-bar { justify-content: space-between; margin-bottom: 12px; }
+.h2-snapshot-bar h4 { margin-bottom: 2px; }
+.h2-snapshot-bar .form-help { margin: 0; }
+.h2-snapshot-drill { margin-top: 14px; padding-top: 16px; border-top: 1px solid #e5e9ef; }
+.h2-snapshot-support { display: block; font-size: 10px; color: #66758a; }
+.h2-snapshot-target { margin-top: 20px; border-top: 2px solid #d5e6df; padding: 14px 0; }
+@media(max-width:550px) { .h2-snapshot-fields, .h2-snapshot-fields label { width: 100%; } .h2-snapshot-radios { align-items: flex-start; flex-direction: column; } }
