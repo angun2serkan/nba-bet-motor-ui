@@ -1,0 +1,21 @@
+.r12-report { min-width: 0; color: #344357; }
+.r12-report p { line-height: 1.55; }
+.r12-finding { margin: 0 0 18px; padding: 12px 16px; background: #eef5f7; border-left: 3px solid #39728c; }
+.r12-report .compare-controls, .r12-report .table-scroll { margin: 14px 0; }
+.r12-overview td small, .r12-overview td strong { display: block; font-variant-numeric: tabular-nums; }
+.r12-overview td small { color: #50637a; }
+.r12-overview tr.r12-selected { background: #edf4f6; }
+.r12-focus { margin: 22px 0; }
+.r12-focus > label { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.r12-report details { padding: 12px 0; border-top: 1px solid #dce4ea; }
+.r12-report summary { cursor: pointer; font-weight: 600; }
+.r12-progress { display: grid; gap: 4px; margin: 8px 0 16px; }
+.r12-progress progress { width: min(320px,100%); }
+.r12-expected-chart { margin: 12px 0; }
+.r12-expected-chart svg { display: block; width: 100%; max-width: 680px; margin: auto; }
+.r12-expected-chart text { fill: #344357; font-size: 14px; }
+.r12-expected-chart circle { fill: #166782; stroke: white; stroke-width: 1; }
+.r12-zero { stroke: #7d8c98; stroke-dasharray: 5 3; }
+.r12-grid { stroke: #dae4eb; }
+.r12-whisker { stroke: #166782; stroke-width: 2; }
+.r12-expected-chart figcaption { color: #50637a; font-size: 13px; }

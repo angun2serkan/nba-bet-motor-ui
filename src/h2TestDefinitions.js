@@ -5,6 +5,7 @@ import { validTrendReport } from './h2Trends.js';
 import { validRoleReport } from './h2Roles.js';
 import { validSnapshotReport } from './h2Snapshots.js';
 import { allocationType, validAllocationReport } from './h2Allocation.js';
+import { ablationType, validAblationReport } from './h2Ablation.js';
 import { researchType, validResearchReport } from './h2Research.js';
 import { comparisonVariants } from './h2Comparisons.js';
 
@@ -50,6 +51,7 @@ export function validH2Options(value) {
 }
 
 export function validH2Report(value, id) {
+  if (value?.reportType === ablationType) return h2Uuid(id) && validAblationReport(value,id);
   if (value?.reportType === allocationType) return h2Uuid(id) && validAllocationReport(value,id);
   if (value?.reportType === researchType) return h2Uuid(id) && validResearchReport(value,id);
   if (['h2_model_comparison','h2_model_experiment'].includes(value?.reportType))

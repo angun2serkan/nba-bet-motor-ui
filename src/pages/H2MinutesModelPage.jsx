@@ -4,6 +4,7 @@ import H2TestDefinitions from '../components/H2TestDefinitions.jsx';
 import H2DataInventory from '../components/H2DataInventory.jsx';
 import H2RoleWorkspace from '../components/H2RoleWorkspace.jsx';
 import H2AllocationWorkspace from '../components/H2AllocationWorkspace.jsx';
+import H2AblationWorkspace from '../components/H2AblationWorkspace.jsx';
 import H2ResearchWorkspace from '../components/H2ResearchWorkspace.jsx';
 import H2MarginWorkspace from '../components/H2MarginWorkspace.jsx';
 import H2SnapshotWorkspace from '../components/H2SnapshotWorkspace.jsx';
@@ -133,6 +134,7 @@ export default function H2MinutesModelPage({ api, connected, query, onQueryChang
     <H2MarginWorkspace api={api} connected={connected} />
     <H2ResearchWorkspace api={api} connected={connected} />
     <H2AllocationWorkspace api={api} connected={connected} />
+    <H2AblationWorkspace api={api} connected={connected} />
     <H2TestDefinitions api={api} connected={connected} query={query} onQueryChange={onQueryChange} />
 
     <dialog id="h2-checklist-dialog" className="h2-checklist-dialog" ref={dialog} aria-labelledby="h2-checklist-title" aria-describedby="h2-checklist-description" onClose={() => setOpen(false)} onClick={closeOnBackdrop} onKeyDown={keepFocusInDialog}>
