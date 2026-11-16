@@ -4,6 +4,7 @@ import { deviationType, marginType, validDeviationReport } from './h2Deviations.
 import { validTrendReport } from './h2Trends.js';
 import { validRoleReport } from './h2Roles.js';
 import { validSnapshotReport } from './h2Snapshots.js';
+import { allocationType, validAllocationReport } from './h2Allocation.js';
 import { researchType, validResearchReport } from './h2Research.js';
 import { comparisonVariants } from './h2Comparisons.js';
 
@@ -49,6 +50,7 @@ export function validH2Options(value) {
 }
 
 export function validH2Report(value, id) {
+  if (value?.reportType === allocationType) return h2Uuid(id) && validAllocationReport(value,id);
   if (value?.reportType === researchType) return h2Uuid(id) && validResearchReport(value,id);
   if (['h2_model_comparison','h2_model_experiment'].includes(value?.reportType))
     return value.id === id && h2Uuid(value.id) && h2Uuid(value.runId) && value.status === 'completed' && typeof value.title === 'string'

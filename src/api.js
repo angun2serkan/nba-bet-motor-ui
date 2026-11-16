@@ -30,6 +30,8 @@ export function createApi(baseUrl = '') {
   const comparisonsPath = '/api/models/h2-minutes/comparisons';
   const comparisonPath = id => comparisonsPath + '/' + encodeURIComponent(id);
   const comparisonQuery = values => new URLSearchParams(Object.entries(values).filter(([,v]) => v != null && v !== '' && v !== 'all')).toString();
+  const allocationsPath = '/api/models/h2-minutes/allocations';
+  const allocationPath = id => allocationsPath + '/' + encodeURIComponent(id);
   const rolePath = '/api/models/h2-minutes/role-analyses';
   const roleRunPath = id => rolePath + '/' + encodeURIComponent(id);
   const roleGamePath = (id, gameId) => roleRunPath(id) + '/games/' + encodeURIComponent(gameId);
@@ -140,6 +142,10 @@ export function createApi(baseUrl = '') {
     h2ComparisonSummary: (id, filters, signal) => request(comparisonPath(id) + '/summary?' + comparisonQuery(filters), { signal }),
     h2ComparisonBreakdown: (id, filters, signal) => request(comparisonPath(id) + '/breakdown?' + comparisonQuery(filters), { signal }),
     h2ComparisonPlayers: (id, filters, signal) => request(comparisonPath(id) + '/players?' + comparisonQuery(filters), { signal }),
+    h2Allocations: (page, pageSize, signal) => request(allocationsPath + '?' + new URLSearchParams({ page, pageSize }), { signal }),
+    h2AllocationSlice: (id, filters, signal) => request(allocationPath(id) + '/slice?' + new URLSearchParams(filters), { signal }),
+    h2AllocationPlayers: (id, filters, signal) => request(allocationPath(id) + '/players?' + comparisonQuery(filters), { signal }),
+    h2AllocationCsvUrl: (id, filters) => base + allocationPath(id) + '/players.csv?' + comparisonQuery(filters),
     h2Research: (page, pageSize, signal) => request('/api/models/h2-minutes/research?' + new URLSearchParams({ page, pageSize }), { signal }),
     h2ResearchSlice: (id, filters, signal) => request('/api/models/h2-minutes/research/' + encodeURIComponent(id) + '/slice?' + new URLSearchParams(filters), { signal }),
     modelReports: (filters = {}, signal) => request(`/api/reports?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 })}`, { signal }),

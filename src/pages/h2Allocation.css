@@ -1,0 +1,13 @@
+.r11-report { min-width: 0; color: #344357; }
+.r11-report p { line-height: 1.55; }
+.r11-finding { padding: 12px 16px; margin: 0 0 18px; background: #f1f6fa; border-left: 3px solid #39728c; }
+.r11-finding strong, .r11-report td small { display: block; }
+.r11-report td small { color: #52657a; }
+.r11-report details { margin-top: 8px; padding: 12px 0; border-top: 1px solid #dce4ea; }
+.r11-report summary { cursor: pointer; font-weight: 600; }
+.r11-report .compare-controls, .r11-report .table-scroll, .r11-team { margin: 14px 0; }
+.r11-report .h2-report-metrics { grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); }
+.r11-formulas { margin: 12px 0; }
+.r11-formulas div { display: grid; grid-template-columns: minmax(100px, 1fr) 4fr; padding: 6px 0; gap: 12px; }
+.r11-formulas dt { font-weight: 600; }
+.r11-formulas dd { margin: 0; }
