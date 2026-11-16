@@ -140,6 +140,8 @@ export function createApi(baseUrl = '') {
     h2ComparisonSummary: (id, filters, signal) => request(comparisonPath(id) + '/summary?' + comparisonQuery(filters), { signal }),
     h2ComparisonBreakdown: (id, filters, signal) => request(comparisonPath(id) + '/breakdown?' + comparisonQuery(filters), { signal }),
     h2ComparisonPlayers: (id, filters, signal) => request(comparisonPath(id) + '/players?' + comparisonQuery(filters), { signal }),
+    h2Research: (page, pageSize, signal) => request('/api/models/h2-minutes/research?' + new URLSearchParams({ page, pageSize }), { signal }),
+    h2ResearchSlice: (id, filters, signal) => request('/api/models/h2-minutes/research/' + encodeURIComponent(id) + '/slice?' + new URLSearchParams(filters), { signal }),
     modelReports: (filters = {}, signal) => request(`/api/reports?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 })}`, { signal }),
     modelReport: (id, signal) => request(`/api/reports/${encodeURIComponent(id)}`, { signal }),
     halftimeGames: (night, signal) => request(`/api/halftime/games?${new URLSearchParams({ night })}`, { signal }),

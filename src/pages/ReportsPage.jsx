@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import Pagination from '../components/Pagination.jsx';
 import { H2ProtocolDetails, H2StudyModal } from '../components/H2StudyShared.jsx';
+import H2ResearchReport from '../components/H2ResearchReport.jsx';
+import { researchType } from '../h2Research.js';
 import H2ComparisonArchive from '../components/H2ComparisonArchive.jsx';
 import H2PerformanceReport from '../components/H2PerformanceReport.jsx';
 import { performanceType } from '../h2Performance.js';
@@ -33,6 +35,7 @@ function ReportMetrics({ metrics }) {
 }
 
 function ReportDetail({ value, api }) {
+  if (value.reportType === researchType) return <H2ResearchReport key={value.id} value={value} api={api} />;
   if (['h2_model_comparison','h2_model_experiment'].includes(value.reportType)) return <H2ComparisonArchive key={value.id} value={value} api={api} />;
   if (value.reportType === performanceType) return <H2PerformanceReport key={value.id} value={value} api={api} />;
   if (value.reportType === foulType) return <H2FoulReport key={value.id} value={value} />;
