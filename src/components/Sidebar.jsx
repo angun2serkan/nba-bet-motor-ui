@@ -62,6 +62,9 @@ export default function Sidebar({ route, collapsed, onCollapse }) {
             aria-current={route.path === paths.h2MinutesModel ? 'page' : undefined} title={collapsed ? 'H2 süre modeli' : undefined}>
             <span className="sidebar-icon" aria-hidden="true">M</span><span className="sidebar-label">H2 süre modeli</span>
           </a>
+          <a href={route.href(paths.h2Comparisons)} onClick={event => link(event, paths.h2Comparisons)} aria-current={route.path === paths.h2Comparisons ? 'page' : undefined} title={collapsed ? 'Model Karşılaştırma' : undefined}>
+            <span className="sidebar-icon" aria-hidden="true">≋</span><span className="sidebar-label">Model Karşılaştırma</span>
+          </a>
           <a href={route.href(paths.h2ModelMethods)} onClick={event => link(event, paths.h2ModelMethods)} aria-current={route.path === paths.h2ModelMethods ? 'page' : undefined} title={collapsed ? 'Model açıklamaları' : undefined}>
             <span className="sidebar-icon" aria-hidden="true">ƒ</span><span className="sidebar-label">Model açıklamaları</span>
           </a>

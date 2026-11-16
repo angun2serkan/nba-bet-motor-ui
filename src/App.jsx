@@ -25,6 +25,7 @@ const HistoricalPlayerCardsPage = lazy(() => import('./pages/HistoricalPlayerCar
 const AnnualPlayerCardsPage = lazy(() => import('./pages/AnnualPlayerCardsPage.jsx'));
 const DailyPlayerCardsPage = lazy(() => import('./pages/DailyPlayerCardsPage.jsx'));
 const HalftimeOddsPage = lazy(() => import('./pages/HalftimeOddsPage.jsx'));
+const H2ComparisonsPage = lazy(() => import('./pages/H2ComparisonsPage.jsx'));
 const H2MinutesModelPage = lazy(() => import('./pages/H2MinutesModelPage.jsx'));
 const H2ModelMethodsPage = lazy(() => import('./pages/H2ModelMethodsPage.jsx'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage.jsx'));
@@ -61,7 +62,7 @@ export default function App() {
   const props = { api, connected, query: route.query, onQueryChange: route.changeQuery, onNavigate: route.navigate };
   const depthDetail = route.path === paths.depthChartDetail;
   const cardSection = cardWorkspace(route.path), cardMode = isCardArchive(route.path) ? 'browse' : 'manage';
-  const pageTitles = { [paths.historicalCards]: 'Oyuncu kartları / Tarihsel veri setleri', [paths.annualCards]: 'Oyuncu kartları / Sabit sezon kartları', [paths.dailyCards]: 'Oyuncu kartları / Günlük üretim', [paths.scrapeBoxScores]: 'Scrape / Box-score', [paths.scrapeDepthCharts]: 'Veri yönetimi / Depth chart çekimi', [paths.reviews]: 'Scrape / Review', [paths.teams]: 'Teams', [paths.teamDetail]: 'Teams / Takım detayı', [paths.gameDetail]: 'Maç detayı', [paths.players]: 'Players', [paths.playerDetail]: 'Players / Oyuncu profili', [paths.boxScores]: 'Box-Scores', [paths.depthCharts]: 'Depth Charts / Takım kontrol listesi', [paths.depthChartDetail]: 'Depth Charts / Takım düzeni', [paths.halftimeOdds]: 'Devre Arası Oranları', [paths.h2MinutesModel]: 'Modeller / H2 süre modeli', [paths.h2ModelMethods]: 'Modeller / Model açıklamaları', [paths.reports]: 'Reports' };
+  const pageTitles = { [paths.historicalCards]: 'Oyuncu kartları / Tarihsel veri setleri', [paths.annualCards]: 'Oyuncu kartları / Sabit sezon kartları', [paths.dailyCards]: 'Oyuncu kartları / Günlük üretim', [paths.scrapeBoxScores]: 'Scrape / Box-score', [paths.scrapeDepthCharts]: 'Veri yönetimi / Depth chart çekimi', [paths.reviews]: 'Scrape / Review', [paths.teams]: 'Teams', [paths.teamDetail]: 'Teams / Takım detayı', [paths.gameDetail]: 'Maç detayı', [paths.players]: 'Players', [paths.playerDetail]: 'Players / Oyuncu profili', [paths.boxScores]: 'Box-Scores', [paths.depthCharts]: 'Depth Charts / Takım kontrol listesi', [paths.depthChartDetail]: 'Depth Charts / Takım düzeni', [paths.halftimeOdds]: 'Devre Arası Oranları', [paths.h2MinutesModel]: 'Modeller / H2 süre modeli', [paths.h2Comparisons]: 'Modeller / Model Karşılaştırma', [paths.h2ModelMethods]: 'Modeller / Model açıklamaları', [paths.reports]: 'Reports' };
   for (const section of cardWorkspaces) { pageTitles[section.manage] = `Veri yönetimi / Kart üretimi / ${section.label}`; pageTitles[section.browse] = `Oyuncu kartları / Arşiv / ${section.label}`; }
   const showActiveRun = () => route.navigate(activeJob.run.jobType === 'depth_charts' ? paths.scrapeDepthCharts : paths.scrapeBoxScores, { runId: activeJob.run.runId });
   return <div className={`app-shell ${collapsed ? 'sidebar-is-collapsed' : ''}`}><Sidebar route={route} collapsed={collapsed} onCollapse={toggleSidebar} /><main className="app app-content" id="main-content">
@@ -95,6 +96,7 @@ export default function App() {
     {route.path === paths.h2MinutesModel && <Suspense fallback={<p className="empty" role="status">H2 süre modeli ekranı yükleniyor…</p>}>
       <H2MinutesModelPage {...props} />
     </Suspense>}
+    {route.path === paths.h2Comparisons && <Suspense fallback={<p className="empty" role="status">Karşılaştırma yükleniyor…</p>}><H2ComparisonsPage {...props} /></Suspense>}
     {route.path === paths.h2ModelMethods && <Suspense fallback={<p className="empty" role="status">Model açıklamaları yükleniyor…</p>}><H2ModelMethodsPage /></Suspense>}
     {route.path === paths.reports && <Suspense fallback={<p className="empty" role="status">Raporlar yükleniyor…</p>}><ReportsPage {...props} /></Suspense>}
     {route.path === paths.depthCharts && <DepthChartListPage {...props} />}

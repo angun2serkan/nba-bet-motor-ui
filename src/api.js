@@ -19,12 +19,17 @@ export function createApi(baseUrl = '') {
     finally { invalidateDepthReviews(teamSeasonId); }
   }
   const trendPath = '/api/models/h2-minutes/trend-analyses';
+  const performancePath = '/api/models/h2-minutes/performance-analyses';
+  const performanceRun = id => performancePath + '/' + encodeURIComponent(id);
   const foulPath = '/api/models/h2-minutes/foul-analyses';
   const foulRunPath = id => foulPath + '/' + encodeURIComponent(id);
   const deviationPath = '/api/models/h2-minutes/deviation-analyses';
   const deviationRunPath = id => deviationPath + '/' + encodeURIComponent(id);
   const trendRunPath = id => trendPath + '/' + encodeURIComponent(id);
   const trendGamePath = (id, gameId) => trendRunPath(id) + '/games/' + encodeURIComponent(gameId);
+  const comparisonsPath = '/api/models/h2-minutes/comparisons';
+  const comparisonPath = id => comparisonsPath + '/' + encodeURIComponent(id);
+  const comparisonQuery = values => new URLSearchParams(Object.entries(values).filter(([,v]) => v != null && v !== '' && v !== 'all')).toString();
   const rolePath = '/api/models/h2-minutes/role-analyses';
   const roleRunPath = id => rolePath + '/' + encodeURIComponent(id);
   const roleGamePath = (id, gameId) => roleRunPath(id) + '/games/' + encodeURIComponent(gameId);
@@ -80,6 +85,15 @@ export function createApi(baseUrl = '') {
     }), { signal }),
     h2RoleGame: (id, gameId, signal) => request(roleGamePath(id, gameId), { signal }),
     h2RolePlayer: (id, gameId, playerId, signal) => request(roleGamePath(id, gameId) + '/players/' + encodeURIComponent(playerId), { signal }),
+    latestH2Performance: signal => request(performancePath + '/latest', { signal }),
+    h2Performance: (id, signal) => request(performanceRun(id), { signal }),
+    createH2Performance: ({ idempotencyKey, cardWindow }, signal) => request(performancePath,
+      { method: 'POST', body: { idempotencyKey, cardWindow }, signal }),
+    cancelH2Performance: (id, signal) => request(performanceRun(id) + '/cancel', { method: 'POST', signal }),
+    h2PerformancePlayers: (id, { seasonEndYear, page, pageSize, search }, signal) =>
+      request(performanceRun(id) + '/players?' + new URLSearchParams({ seasonEndYear, page, pageSize, ...(search && { search }) }), { signal }),
+    h2PerformancePlayer: (id, year, gameId, playerId, signal) => request(performanceRun(id) + '/seasons/' +
+      encodeURIComponent(year) + '/games/' + encodeURIComponent(gameId) + '/players/' + encodeURIComponent(playerId), { signal }),
     latestH2Foul: signal => request(foulPath + '/latest', { signal }),
     h2Foul: (id, signal) => request(foulRunPath(id), { signal }),
     createH2Foul: ({ h1BandMinutes, idempotencyKey }, signal) => request(foulPath,
@@ -119,6 +133,13 @@ export function createApi(baseUrl = '') {
     createH2TestDefinition: (body, signal) => request('/api/models/h2-minutes/test-definitions', { method: 'POST', body: {
       idempotencyKey: body.idempotencyKey, title: body.title, purpose: body.purpose, model: body.model, cardWindow: body.cardWindow,
     }, signal }),
+    h2Comparisons: (page, pageSize, signal) => request(comparisonsPath + '?' + new URLSearchParams({ page, pageSize }), { signal }),
+    h2Comparison: (id, signal) => request(comparisonPath(id), { signal }),
+    startH2Comparison: body => request(comparisonsPath, { method: 'POST', body }),
+    resumeH2Comparison: id => request(comparisonPath(id) + '/resume', { method: 'POST' }),
+    h2ComparisonSummary: (id, filters, signal) => request(comparisonPath(id) + '/summary?' + comparisonQuery(filters), { signal }),
+    h2ComparisonBreakdown: (id, filters, signal) => request(comparisonPath(id) + '/breakdown?' + comparisonQuery(filters), { signal }),
+    h2ComparisonPlayers: (id, filters, signal) => request(comparisonPath(id) + '/players?' + comparisonQuery(filters), { signal }),
     modelReports: (filters = {}, signal) => request(`/api/reports?${new URLSearchParams({ page: filters.page ?? 1, pageSize: filters.pageSize ?? 25 })}`, { signal }),
     modelReport: (id, signal) => request(`/api/reports/${encodeURIComponent(id)}`, { signal }),
     halftimeGames: (night, signal) => request(`/api/halftime/games?${new URLSearchParams({ night })}`, { signal }),

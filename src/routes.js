@@ -1,3 +1,5 @@
+import { comparisonVariants } from './h2Comparisons.js';
+
 export const paths = {
   scrapeBoxScores: '/scrape/box-scores', scrapeDepthCharts: '/scrape/depth-charts',
   reviews: '/list/reviews', boxScores: '/list/box-scores', depthCharts: '/list/depth-charts',
@@ -12,6 +14,7 @@ export const paths = {
   historicalCardArchive: '/player-cards/archive/historical',
   halftimeOdds: '/halftime',
   h2MinutesModel: '/models/h2-minutes',
+  h2Comparisons: '/models/h2-minutes/comparisons',
   h2ModelMethods: '/models/h2-minutes/methods',
   reports: '/reports',
 };
@@ -21,6 +24,7 @@ const definitions = {
   [paths.halftimeOdds]: { night: '', nbaGameId: null },
   [paths.h2MinutesModel]: { page: 1, pageSize: 25, testDefinitionId: null },
   [paths.h2ModelMethods]: {},
+  [paths.h2Comparisons]: { runId: null, step: 'R04', variant: '', seasonEndYear: '', group: 'all', side: 'all', band: 'all' },
   [paths.reports]: { page: 1, pageSize: 25, reportId: null },
   [paths.players]: { seasonEndYear: '', search: '', teamSeasonId: null, page: 1, pageSize: 25 },
   [paths.dailyCards]: { seasonEndYear: '', fromDate: '', toDate: '', asOfDateExclusive: '', annualPublicationId: null, jobId: null, publicationId: null, stateId: null, page: 1, pageSize: 25 },
@@ -61,11 +65,22 @@ export function normalizeQuery(path, values = {}, depth = 0) {
       const sizes = path === paths.playerDetail ? [10, 25, 50] : [paths.teamDetail, paths.gameDetail].includes(path) ? [5, 10, 25] : [25, 50, 100];
       return [key, sizes.includes(Number(value)) ? Number(value) : fallback];
     }
+    if (path === paths.h2Comparisons && key === 'seasonEndYear') return [key, [2023,2024,2025,2026].includes(Number(value)) ? String(Number(value)) : fallback];
     if (key === 'seasonEndYear') return [key, positive(value, '', [paths.historicalCards, paths.historicalCardArchive].includes(path) ? 9998 : 9999) >= 1947 ? String(Number(value)) : ''];
+    if (path === paths.h2Comparisons) {
+      if (key === 'step') return [key, /^R0[4-8]$/.test(value) ? value : fallback];
+      if (key === 'variant') {
+        const step = Object.hasOwn(comparisonVariants,values.step) ? values.step : 'R04';
+        return [key, comparisonVariants[step].includes(value) ? value : fallback];
+      }
+      if (key === 'group') return [key, ['all','starter','bench_played','bench_zero','unknown'].includes(value) ? value : fallback];
+      if (key === 'side') return [key, ['all','leading','trailing','tied','unknown'].includes(value) ? value : fallback];
+      if (key === 'band') return [key, ['all','0','1-5','6-10','11-15','16-20','21+','unknown'].includes(value) ? value : fallback];
+    }
     if (key === 'scopeNo') return [key, Number(value) === 0 ? 0 : positive(value, 0, 99)];
     if (key === 'expectedManifestHash') return [key, /^[a-f0-9]{64}$/.test(value) ? value : ''];
     if (key === 'nbaGameId') return [key, typeof value === 'string' && /^\d{10}$/.test(value) ? value : null];
-    if (path === paths.h2MinutesModel && key === 'testDefinitionId' || path === paths.reports && key === 'reportId')
+    if (path === paths.h2MinutesModel && key === 'testDefinitionId' || path === paths.reports && key === 'reportId' || path === paths.h2Comparisons && key === 'runId')
       return [key, typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value) ? value.toLowerCase() : null];
     if (key.endsWith('Id')) return [key, positive(value, null)];
     if (key === 'returnTo') return [key, depth < 3 ? normalizeReturnTo(value, depth + 1) : ''];

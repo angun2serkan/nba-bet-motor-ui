@@ -74,7 +74,7 @@ export default function H2MinutesModelPage({ api, connected, query, onQueryChang
     <p className="eyebrow">GELİŞTİRME PLANI</p>
     <h2 id="h2-model-title">H2 süre modeli</h2>
     <p className="muted h2-model-intro">İlk yarı verilerinden ikinci yarı oyuncu sürelerini tahmin edecek modelin geliştirme adımlarını takip et.</p>
-    <div className="h2-study-links"><a href={routeHref(paths.h2ModelMethods)}>Modellerin mantığı ve formülleri</a><a href={routeHref(paths.reports)}>Reports’a git</a></div>
+    <div className="h2-study-links"><a href={routeHref(paths.h2Comparisons)}>Model Karşılaştırma</a><a href={routeHref(paths.h2ModelMethods)}>Modellerin mantığı ve formülleri</a><a href={routeHref(paths.reports)}>Reports’a git</a></div>
 
     <button type="button" className="h2-checklist-button" aria-haspopup="dialog" aria-controls="h2-checklist-dialog" onClick={() => setOpen(true)}>
       <span className="h2-checklist-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="3" width="22" height="26" rx="3" /><path d="m10 11 2 2 3-4m3 3h4m-12 8 2 2 3-4m3 3h4" /></svg></span>
@@ -126,6 +126,7 @@ export default function H2MinutesModelPage({ api, connected, query, onQueryChang
     <H2RoleWorkspace api={api} connected={connected} step="R05" />
     <H2RoleWorkspace api={api} connected={connected} step="R06" />
     <H2RoleWorkspace api={api} connected={connected} step="R07" />
+    <H2RoleWorkspace api={api} connected={connected} step="R08" />
     <H2TestDefinitions api={api} connected={connected} query={query} onQueryChange={onQueryChange} />
 
     <dialog id="h2-checklist-dialog" className="h2-checklist-dialog" ref={dialog} aria-labelledby="h2-checklist-title" aria-describedby="h2-checklist-description" onClose={() => setOpen(false)} onClick={closeOnBackdrop} onKeyDown={keepFocusInDialog}>

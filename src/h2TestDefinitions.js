@@ -1,3 +1,4 @@
+import { validPerformanceReport, performanceType } from './h2Performance.js';
 import { validFoulReport, foulType } from './h2Fouls.js';
 import { deviationType, marginType, validDeviationReport } from './h2Deviations.js';
 import { validTrendReport } from './h2Trends.js';
@@ -46,6 +47,10 @@ export function validH2Options(value) {
 }
 
 export function validH2Report(value, id) {
+  if (['h2_model_comparison','h2_model_experiment'].includes(value?.reportType))
+    return value.id === id && h2Uuid(value.id) && h2Uuid(value.runId) && value.status === 'completed' && typeof value.title === 'string'
+      && (value.reportType === 'h2_model_comparison' || (Object.hasOwn(h2ModelNames,value.model) && /^R0[4-8]$/.test(value.step) && typeof value.variant === 'string'));
+  if (value?.reportType === performanceType) return validPerformanceReport(value,id);
   if (value?.reportType === foulType) return validFoulReport(value,id);
   if ([deviationType, marginType].includes(value?.reportType)) return validDeviationReport(value,id);
   if (value?.reportType === 'trend_analysis') return validTrendReport(value, id);
