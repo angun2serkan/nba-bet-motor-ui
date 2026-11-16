@@ -14,7 +14,7 @@ export function ParameterValues({ settings }) {
     <dl className="compare-params">{Object.entries(fields).map(([id,opts])=><div key={id}><dt>{h2ModelNames[id]}</dt><dd>{opts.filter(([key])=>params[id]?.[key]!=null).map(([key,label])=>label+' '+params[id][key]).join(' · ') || 'Varsayılan'}</dd></div>)}</dl>
   </details>;
 }
-export default function H2ComparisonLaunch({ api,onStarted,disabled }) {
+export default function H2ComparisonLaunch({ api,onStarted,disabled,scope }) {
   const disclosure=useRef(null);
   const [params,setParams]=useState({}), [busy,setBusy]=useState(false), [error,setError]=useState('');
   const [request,setRequest]=useState(null);
@@ -29,7 +29,7 @@ export default function H2ComparisonLaunch({ api,onStarted,disabled }) {
     if (busy || disabled) return;
     const parameters=Object.fromEntries(Object.entries(params).map(([model, options]) =>
       [model, Object.fromEntries(Object.entries(options).map(([key, value])=>[key,Number(value)]))]));
-    const body=request || {idempotencyKey:crypto.randomUUID(),parameters};
+    const body=request || {idempotencyKey:crypto.randomUUID(),parameters,scope};
     setRequest(body); setBusy(true); setError('');
     try {
       const result=await api.startH2Comparison(body);
@@ -38,7 +38,7 @@ export default function H2ComparisonLaunch({ api,onStarted,disabled }) {
     } catch(e) { setError(e.message); } finally { setBusy(false); }
   }
   return <details className="compare-launch" ref={disclosure}><summary>Yeni karşılaştırma başlat</summary>
-    <p className="form-help">R04–R08 araştırmaları dört model ve dört sezon için çalışır. Değerlendirme 1 Ocak 2023’te başlar. Her maç günü, yalnız o sezonun önceki günleriyle eğitilir.</p>
+    <p className="form-help">{scope === 'R09' ? 'R09 için dört girdi sürümü' : 'R04–R08 araştırmaları'} dört model ve dört sezon için çalışır. Değerlendirme 1 Ocak 2023’te başlar. Her maç günü için modeller yalnız o sezonun önceki günleriyle eğitilir.</p>
     <form onSubmit={start}><fieldset disabled={busy || disabled}>
       <legend>Model ayarları</legend><p className="form-help">Değiştirmek istediğin ayarı gir. Boş bıraktığın alanlar çalışmanın varsayılan değerlerini kullanır.</p>
       <div className="compare-settings">{Object.entries(fields).map(([model,opts])=><div key={model}><h4>{h2ModelNames[model]}</h4>{opts.map(([key,label,min,max,step])=><label key={key}>{label}

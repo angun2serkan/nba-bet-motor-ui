@@ -68,7 +68,7 @@ export function normalizeQuery(path, values = {}, depth = 0) {
     if (path === paths.h2Comparisons && key === 'seasonEndYear') return [key, [2023,2024,2025,2026].includes(Number(value)) ? String(Number(value)) : fallback];
     if (key === 'seasonEndYear') return [key, positive(value, '', [paths.historicalCards, paths.historicalCardArchive].includes(path) ? 9998 : 9999) >= 1947 ? String(Number(value)) : ''];
     if (path === paths.h2Comparisons) {
-      if (key === 'step') return [key, /^R0[4-8]$/.test(value) ? value : fallback];
+      if (key === 'step') return [key, Object.hasOwn(comparisonVariants,value) ? value : fallback];
       if (key === 'variant') {
         const step = Object.hasOwn(comparisonVariants,values.step) ? values.step : 'R04';
         return [key, comparisonVariants[step].includes(value) ? value : fallback];

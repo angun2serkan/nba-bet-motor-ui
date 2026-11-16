@@ -133,7 +133,7 @@ export function createApi(baseUrl = '') {
     createH2TestDefinition: (body, signal) => request('/api/models/h2-minutes/test-definitions', { method: 'POST', body: {
       idempotencyKey: body.idempotencyKey, title: body.title, purpose: body.purpose, model: body.model, cardWindow: body.cardWindow,
     }, signal }),
-    h2Comparisons: (page, pageSize, signal) => request(comparisonsPath + '?' + new URLSearchParams({ page, pageSize }), { signal }),
+    h2Comparisons: (page, pageSize, signal, scope) => request(comparisonsPath + '?' + comparisonQuery({ page, pageSize, scope }), { signal }),
     h2Comparison: (id, signal) => request(comparisonPath(id), { signal }),
     startH2Comparison: body => request(comparisonsPath, { method: 'POST', body }),
     resumeH2Comparison: id => request(comparisonPath(id) + '/resume', { method: 'POST' }),

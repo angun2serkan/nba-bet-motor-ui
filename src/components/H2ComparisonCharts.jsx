@@ -2,6 +2,7 @@ import { integer, ratio } from '../format.js';
 import { paths, routeHref } from '../routes.js';
 import { h2ModelNames } from '../h2TestDefinitions.js';
 import { gainExtent, gainPosition, signedGain, variantName } from '../h2Comparisons.js';
+import H2LongMinutes from './H2LongMinutes.jsx';
 
 function ErrorBars({ rows }) {
   const max = Math.max(1, ...rows.map(m => m.maeSeconds ?? 0));
@@ -28,10 +29,11 @@ export default function H2ComparisonCharts({ data }) {
       <span><strong>{integer(data.common)}</strong> ortak oyuncu-maç</span><span><strong>{integer(data.games)}</strong> ortak maç</span><span><strong>{integer(data.eligible)}</strong> aday oyuncu-maç</span>
     </div>
     {data.common === 0 ? <p className="empty">Bu seçimde dört modelin karşılaştırılabildiği oyuncu-maç yok.</p> :
-      <><p className="compare-narrative">{data.narrative}</p>
+      <>{data.narrative && <p className="compare-narrative">{data.narrative}</p>}
         <div className="compare-plots"><ErrorBars rows={data.models} />
           {data.variant !== data.baseline && <GainPlot rows={data.models} baseline={data.baseline} step={data.step} />}
         </div></>}
+    {data.step === 'R09' && <H2LongMinutes data={data} />}
     <details><summary>Sayısal sonuçlar ve model kapsamı</summary>
       <div className="table-scroll"><table className="games-table" aria-label="Dört modelin sayısal sonuçları"><thead><tr>
         <th>Model</th><th>Tahmin kapsamı</th><th>Temel MAE (sn)</th><th>Seçili MAE (sn)</th><th>Kazanım (sn)</th><th>%95 aralık (sn)</th><th>İmzalı hata (sn)</th><th>RMSE (sn)</th>

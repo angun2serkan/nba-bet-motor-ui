@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comparisonFilters, gainExtent, gainPosition } from '../src/h2Comparisons.js';
+import { comparisonFilters, gainExtent, gainPosition, supportsR09 } from '../src/h2Comparisons.js';
 import { parseRoute, paths, routeHref } from '../src/routes.js';
 import { validH2Report } from '../src/h2TestDefinitions.js';
 import { createApi } from '../src/api.js';
@@ -26,6 +26,26 @@ test('comparison reports require a valid parent run and experiment identity', ()
   const value={reportType:'h2_model_experiment',runId:id,id,title:'R07',status:'completed',model:'ebm',step:'R07',variant:'quarters'};
   assert.ok(validH2Report(value,id)); assert.equal(validH2Report({...value,model:'missing'},id),false);
   assert.equal(validH2Report({...value,runId:null},id),false);
+});
+
+test('R09 filters and archive links preserve the four supported cumulative variants', () => {
+  for (const variant of ['base','margin','role_margin','q4']) {
+    const query = parseRoute(routeHref(paths.h2Comparisons,{runId:id,step:'R09',variant,group:'starter',side:'trailing',band:'21+'})).query;
+    assert.equal(query.step,'R09');
+    assert.equal(query.variant,variant);
+    assert.equal(query.side,'trailing');
+    assert.ok(validH2Report({reportType:'h2_model_experiment',runId:id,id,title:'R09',status:'completed',model:'ebm',step:'R09',variant},id));
+  }
+  assert.equal(parseRoute('#/models/h2-minutes/comparisons?step=R09&variant=combined').query.variant,'');
+});
+
+test('R09 starts only when the API identifies the supported scope, including before its first run', () => {
+  assert.equal(supportsR09({items:[]}),false);
+  assert.equal(supportsR09(null),false);
+  assert.equal(supportsR09({items:[{id}]}),false);
+  assert.equal(supportsR09({items:[{scope:'R04-R08'},{scope:'R09'}]}),false);
+  assert.equal(supportsR09({items:[{scope:'R09'}]}),true);
+  assert.equal(supportsR09({scope:'R09',items:[]}),true);
 });
 
 test('player and breakdown reads use the same filters including signed-side and positive-margin band',async()=>{

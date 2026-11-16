@@ -4,6 +4,7 @@ import { deviationType, marginType, validDeviationReport } from './h2Deviations.
 import { validTrendReport } from './h2Trends.js';
 import { validRoleReport } from './h2Roles.js';
 import { validSnapshotReport } from './h2Snapshots.js';
+import { comparisonVariants } from './h2Comparisons.js';
 
 export const h2ModelNames = { ridge: 'Ridge', random_forest: 'Random Forest', catboost: 'CatBoost', ebm: 'EBM' };
 export const h2CardWindowLabel = value => Number(value) === 0 ? 'Sezon içi' : `Son ${value} maç`;
@@ -49,7 +50,8 @@ export function validH2Options(value) {
 export function validH2Report(value, id) {
   if (['h2_model_comparison','h2_model_experiment'].includes(value?.reportType))
     return value.id === id && h2Uuid(value.id) && h2Uuid(value.runId) && value.status === 'completed' && typeof value.title === 'string'
-      && (value.reportType === 'h2_model_comparison' || (Object.hasOwn(h2ModelNames,value.model) && /^R0[4-8]$/.test(value.step) && typeof value.variant === 'string'));
+      && (value.reportType === 'h2_model_comparison' || (Object.hasOwn(h2ModelNames,value.model)
+        && Object.hasOwn(comparisonVariants,value.step) && comparisonVariants[value.step].includes(value.variant)));
   if (value?.reportType === performanceType) return validPerformanceReport(value,id);
   if (value?.reportType === foulType) return validFoulReport(value,id);
   if ([deviationType, marginType].includes(value?.reportType)) return validDeviationReport(value,id);
